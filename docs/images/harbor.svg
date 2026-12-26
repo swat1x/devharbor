@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="284" viewBox="0 0 1280 284" fill="none">
+<title>DevHarbor</title>
+<desc>Тёмная гавань. Луч маяка освещает парусник на фоне вечернего города.</desc>
+<defs>
+<linearGradient id="sky" x2="1" y2=".3"><stop stop-color="#0e1626"/><stop offset=".48" stop-color="#132237"/><stop offset="1" stop-color="#124554"/></linearGradient>
+<radialGradient id="haze"><stop stop-color="#21a3a6" stop-opacity=".55"/><stop offset="1" stop-color="#2ab8c5" stop-opacity="0"/></radialGradient>
+<linearGradient id="sea" x2="0" y2="1"><stop stop-color="#185364"/><stop offset="1" stop-color="#101c33"/></linearGradient>
+<linearGradient id="fog"><stop stop-color="#0f1829"/><stop offset=".405" stop-color="#0f1829" stop-opacity="1"/><stop offset=".68" stop-color="#0f1829" stop-opacity="0"/></linearGradient>
+<linearGradient id="beam"><stop stop-color="#73edd1" stop-opacity="0"/><stop offset=".7" stop-color="#73edd1" stop-opacity=".18"/><stop offset="1" stop-color="#abffe6" stop-opacity=".76"/></linearGradient>
+<radialGradient id="bulb"><stop stop-color="white"/><stop offset=".16" stop-color="#93ffe5" stop-opacity=".82"/><stop offset="1" stop-color="#46e7d4" stop-opacity="0"/></radialGradient>
+<linearGradient id="mint" x2=".8" y2="1"><stop stop-color="#b6ffe5"/><stop offset="1" stop-color="#28dbbc"/></linearGradient>
+<linearGradient id="blue"><stop stop-color="#369ff6"/><stop offset="1" stop-color="#2aded0"/></linearGradient>
+<clipPath id="frame"><rect width="1280" height="284" rx="22"/></clipPath>
+<pattern id="windows" width="13" height="19" patternUnits="userSpaceOnUse"><path d="M1 3h4m2 8h4" stroke="#64efd6" stroke-width="2.4" opacity=".42"/></pattern>
+<pattern id="waves" width="185" height="44" patternUnits="userSpaceOnUse"><path d="M8 3h24m70 1h55M0 22h66m18-6h13m33 9h43M40 38h60m20-5h14" stroke="#78e4ee" opacity=".24" stroke-linecap="round" stroke-width="1.5"/></pattern>
+</defs>
+<g clip-path="url(#frame)">
+<path fill="url(#sky)" d="M0 0h1280v284H0z"/>
+<ellipse cx="973" cy="191" rx="500" ry="240" fill="url(#haze)"/>
+<g fill="#98f1ff"><circle cx="550" cy="43" r="1"/><circle cx="757" cy="37" r="1.6"/><circle cx="972" cy="24" r="1"/><circle cx="1211" cy="51" r="1.2"/><circle cx="1176" cy="108" r="1.7"/><circle cx="850" cy="62" r="1"/><circle cx="624" cy="73" r="1.5"/><circle cx="799" cy="123" r="1"/><circle cx="939" cy="99" r="1.1"/><circle cx="1224" cy="88" r="1"/><circle cx="1142" cy="28" r="1.2"/><path d="m883 25 1 4 4 1-4 1-1 4-1-4-4-1 4-1zm310 47 1 4 4 1-4 1-1 4-1-4-4-1 4-1z"/></g>
+<path d="M520 179 632 119 711 161 784 141 860 177 942 151 966 157 1053 114 1135 155 1223 114 1280 135V230H520" fill="#1e5266"/>
+<path d="M560 146h42v-38h26v59h13v-40h21v-18h12V94h16v16h8v58h13v-26h33v41h12v-28h14v11h16v30h20v-18h19v32H560z" fill="#10273c"/>
+<path d="M575 151h14v-27h37v45h19v-39h12v46h8v-58h29v65h31v-29h16v33h20v-15h20v30H575z" fill="url(#windows)"/>
+<path d="M682 97V70M1185 164v-43l64-19m-64 19-25-3m25 46 8-47m-26 1 20-16 62 0m-24 9v35" stroke="#0f293c" stroke-width="3"/><path d="M680 70h4" stroke="#85ffdd" stroke-width="3"/>
+<path d="M501 210H1280V284H501" fill="url(#sea)"/>
+<path d="M501 210H1280V284H501" fill="url(#waves)"/>
+<path d="M600 210h680" stroke="#6bccc9" opacity=".45"/>
+<g fill="#102036">
+<path d="M733 199h88l-13 12h-63zM740 186h15v11h-15zM757 186h15v11h-15zM774 186h15v11h-15zM757 174h15v10h-15zM792 191h12v6h-12z"/>
+<path d="m1265 133-50 38-36-14-36 17-44-13-35 22-25-2-26 18-21 2-23 13h311v-79z"/>
+</g>
+<path d="m1070 167-8 22 70-6-10-14Z" fill="#0c1a31"/>
+<path d="m1084 94-14 80h54l-14-80z" fill="#9bdedc"/>
+<path d="m1100 94 3 80h21l-14-80z" fill="#49839a"/>
+<path d="m1081 110-4 24 38-13-3-18zm-7 41-4 23 51-16-3-20z" fill="#264367"/>
+<path d="M1076 87h42v10h-42zm4-20h34v20h-34z" fill="#12263c"/>
+<path d="M1084 68h26v16h-26z" fill="#a2ffe1"/>
+<path d="m1074 66 23-14 23 14z" fill="#36c8bd"/>
+<path d="M1097 53V39M1076 87v-8m42 8v-8" stroke="#132943" stroke-width="3"/>
+<path d="M1095 74 548 20l5 146 542-87z" fill="url(#beam)"/>
+<circle cx="1095" cy="76" r="61" fill="url(#bulb)"/>
+<circle cx="1095" cy="76" r="8" fill="#edfff2"/>
+<path d="M1034 224h90m-62 6h52m-30 6h55m-85 9h44m-27 8h60m-44 6h16m-60 12h42" stroke="#54f1d4" stroke-width="2.5" opacity=".48" stroke-linecap="round"/>
+<path d="M911 137v64" stroke="#0d2942" stroke-width="3"/>
+<path d="m906 144-42 52h42z" fill="#93fae4"/><path d="m916 157 31 39h-31z" fill="#36c2e0"/>
+<path d="M856 200h96l-15 17h-64z" fill="#0b1c34"/>
+<path d="M875 224h48m-34 6h42m-55 8h37m-12 9h15" stroke="#6cdce6" stroke-width="2.2" stroke-linecap="round"/>
+<path fill="url(#fog)" d="M0 0h1280v284H0z"/>
+<g transform="translate(66 81) scale(2.2)">
+<path d="M22 4Q22 1 19 5L4 25Q2 28 6 28H22Z" fill="url(#mint)"/>
+<path d="M26 9L42 25Q45 28 41 28H26Z" fill="url(#blue)"/>
+<path d="M3 32H45L39 39Q34 42 25 37Q18 34 10 39Z" fill="url(#mint)"/>
+<path d="M5 43Q15 37 24 41T44 41" fill="none" stroke="url(#blue)" stroke-width="3.3" stroke-linecap="round"/>
+</g>
+<text x="192" y="158" fill="#f3f8ff" font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="82" letter-spacing="-4">Dev<tspan fill="#6ef3d4">Harbor</tspan></text>
+<text x="198" y="198" font-family="Consolas, monospace" fill="#a9c7d9" font-size="18" letter-spacing="3">LOCAL DEVELOPMENT CONSOLE</text>
+</g></svg>

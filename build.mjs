@@ -1,0 +1,76 @@
+import { build } from 'esbuild'
+import { Resvg } from '@resvg/resvg-js'
+import fs from 'node:fs'
+fs.mkdirSync('dist', { recursive: true })
+const png = new Resvg(fs.readFileSync('ui/logo.svg'), { fitTo: { mode: 'width', value: 256 } })
+  .render()
+  .asPng()
+fs.writeFileSync('dist/icon.png', png)
+const header = Buffer.from('00000100010000000000010020000000000016000000', 'hex')
+header.writeUInt32LE(png.length, 14)
+fs.writeFileSync('dist/icon.ico', Buffer.concat([header, png]))
+const chunk = (code, data) => {
+  const start = Buffer.alloc(8)
+  start.write(code)
+  start.writeUInt32BE(data.length + 8, 4)
+  return Buffer.concat([start, data])
+}
+fs.writeFileSync(
+  'dist/icon.icns',
+  chunk(
+    'icns',
+    Buffer.concat(
+      [
+        ['icp4', 16],
+        ['icp5', 32],
+        ['icp6', 64],
+        ['ic07', 128],
+        ['ic08', 256],
+        ['ic09', 512],
+        ['ic10', 1024],
+      ].map(([type, width]) =>
+        chunk(
+          type,
+          new Resvg(fs.readFileSync('ui/logo.svg'), { fitTo: { mode: 'width', value: width } })
+            .render()
+            .asPng(),
+        ),
+      ),
+    ),
+  ),
+)
+for (const name of ['manrope', 'jetbrains-mono'])
+  fs.copyFileSync('node_modules/@fontsource-variable/' + name + '/LICENSE', 'dist/' + name + '-LICENSE')
+for (const file of ['index.html', 'logo.svg']) fs.copyFileSync('ui/' + file, 'dist/' + file)
+const builds = await Promise.all([
+  build({
+    entryPoints: ['ui/app.js'],
+    bundle: true,
+    minify: true,
+    outfile: 'dist/app.js',
+    loader: { '.woff2': 'file' },
+    target: 'chrome130',
+  }),
+  build({
+    entryPoints: ['mcp.mjs'],
+    bundle: true,
+    minify: true,
+    metafile: true,
+    outfile: 'dist/mcp.cjs',
+    platform: 'node',
+    target: 'node22',
+    format: 'cjs',
+  }),
+])
+const sources = new Set(['lucide', 'simple-icons'])
+for (const name of Object.keys(builds[1].metafile.inputs)) {
+  const part = name.match(/^node_modules\/((?:@[^/]+\/)?[^/]+)/)
+  if (part) sources.add(part[1])
+}
+let notices = ''
+for (const name of [...sources].sort()) {
+  const dir = 'node_modules/' + name
+  const file = fs.readdirSync(dir).find((x) => /^licen[cs]e(?:.md|.txt)?$/i.test(x))
+  if (file) notices += name + '\n' + fs.readFileSync(dir + '/' + file, 'utf8') + '\n\n'
+}
+fs.writeFileSync('dist/THIRD_PARTY.txt', notices)

@@ -1,0 +1,46 @@
+{
+  "name": "devharbor",
+  "version": "1.0.0",
+  "description": "Local development console for Compose, Spring Boot and processes",
+  "main": "main.mjs",
+  "scripts": {
+    "test": "npm run build && node --test tests/*.test.mjs",
+    "build": "node build.mjs",
+    "start": "npm run build && electron .",
+    "package": "npm run build && node package.mjs",
+    "screenshots": "npm run build && node tests/screenshots.mjs",
+    "test:ui": "npm run build && node tests/screenshots.mjs --ui"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/swat1x/devharbor.git"
+  },
+  "homepage": "https://github.com/swat1x/devharbor#readme",
+  "bugs": {
+    "url": "https://github.com/swat1x/devharbor/issues"
+  },
+  "keywords": ["electron", "docker-compose", "microservices", "local-development", "mcp"],
+  "author": "swat1x",
+  "license": "ISC",
+  "type": "module",
+  "devDependencies": {
+    "@electron/packager": "^20.3.1",
+    "@fontsource-variable/jetbrains-mono": "^6.0.0",
+    "@fontsource-variable/manrope": "^6.0.0",
+    "@resvg/resvg-js": "^2.6.2",
+    "electron": "^42.11.18",
+    "esbuild": "^0.28.2",
+    "lucide": "^1.96.0",
+    "prettier": "^3.10.3",
+    "simple-icons": "^16.41.0"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "zod": "^4.6.7"
+  },
+  "productName": "DevHarbor",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "private": true
+}

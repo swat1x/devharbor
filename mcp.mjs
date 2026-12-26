@@ -1,0 +1,81 @@
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
+import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
+import { z } from 'zod'
+import { createConnection } from 'node:net'
+import { readFileSync } from 'node:fs'
+
+const server = new McpServer({ name: 'devharbor', version: '1.0.0' })
+function request(tool, args) {
+  return new Promise((ok, fail) => {
+    const { pipe, token } = JSON.parse(readFileSync(process.argv[2], 'utf8'))
+    const socket = createConnection(pipe, () => socket.write(JSON.stringify({ token, tool, args }) + '\n'))
+    let response = ''
+    socket.setEncoding('utf8')
+    socket.setTimeout(900000, () => socket.destroy(Error('Timeout')))
+    socket.on('data', (d) => (response += d))
+    socket.on('error', fail)
+    socket.on('end', () => {
+      try {
+        const result = JSON.parse(response)
+        if (result.error) fail(Error(result.error))
+        else ok(result.data)
+      } catch (e) {
+        fail(e)
+      }
+    })
+  })
+}
+function tool(name, description, inputSchema) {
+  server.registerTool(name, { description, inputSchema }, async (args) => {
+    try {
+      return { content: [{ type: 'text', text: JSON.stringify(await request(name, args), null, 2) }] }
+    } catch (e) {
+      return { isError: true, content: [{ type: 'text', text: e.message }] }
+    }
+  })
+}
+const projectId = z.string().uuid()
+tool(
+  'list_projects',
+  'List local DevHarbor projects and service definitions. Environment values are masked.',
+  {},
+)
+tool('project_status', 'Get process states, TCP ports, Docker and HTTP health.', { projectId })
+tool(
+  'configure_project',
+  'Create or replace a complete project after desktop review. Omit projectId to create. Preserve masked env values with ***. Commands run in cmd on Windows, sh on macOS.',
+  {
+    projectId: projectId.optional(),
+    name: z.string(),
+    root: z.string().describe('Absolute local directory'),
+    services: z.array(
+      z.object({
+        type: z.enum(['compose', 'image', 'spring', 'process']),
+        name: z.string(),
+        description: z.string().optional(),
+        label: z.string().optional(),
+        preset: z.string().optional(),
+        group: z.string().optional(),
+        port: z.number().int().optional(),
+        health: z.string().optional().describe('HTTP path, e.g. /actuator/health'),
+        env: z.record(z.string(), z.string()).optional(),
+        dir: z.string().optional(),
+        command: z.string().optional(),
+        file: z.string().optional().describe('Compose YAML path'),
+        service: z.string().optional(),
+        image: z.string().optional(),
+        target: z.number().int().optional(),
+        prepare: z.string().optional(),
+      }),
+    ),
+  },
+)
+tool(
+  'control_services',
+  'Request start, stop or restart after desktop confirmation. Omit names for the entire project.',
+  { projectId, operation: z.enum(['start', 'stop', 'restart']), names: z.array(z.string()).optional() },
+)
+server.connect(new StdioServerTransport()).catch((e) => {
+  console.error(e)
+  process.exitCode = 1
+})

@@ -1,0 +1,13 @@
+[
+  {
+    "name": "health-lab",
+    "type": "process",
+    "group": "Backend",
+    "description": "Проверка готовности HTTP",
+    "command": "node server.mjs",
+    "dir": ".",
+    "port": 18761,
+    "health": "/health",
+    "env": { "PORT": "18761" }
+  }
+]
