@@ -10,16 +10,13 @@ esac
 app="${DEVHARBOR_OUT:-release}/DevHarbor-darwin-$arch/DevHarbor.app"
 file="DevHarbor-macOS-$name"
 mkdir -p build/artifacts
-stage="$(mktemp -d "$PWD/build/dmg.XXXXXX")"
 codesign --force --deep --sign - "$app"
 codesign --verify --deep --strict --verbose=2 "$app"
 lipo "$app/Contents/MacOS/DevHarbor" -verify_arch "$(uname -m)"
-ditto "$app" "$stage/DevHarbor.app"
-ln -s /Applications "$stage/Applications"
-hdiutil create -quiet -ov -format UDZO -fs HFS+ -volname DevHarbor -srcfolder "$stage" "build/artifacts/$file.dmg"
-hdiutil verify "build/artifacts/$file.dmg"
+node installer/dmg-artwork.mjs
+python3 -m venv build/dmg-env
+python=build/dmg-env/bin/python
+"$python" -m pip install --disable-pip-version-check --only-binary=:all: --require-hashes -r installer/dmg-requirements.txt
+"$python" installer/dmg.py "$app" "build/artifacts/$file.dmg" "$arch"
 ditto -c -k --sequesterRsrc --keepParent "$app" "build/artifacts/$file.zip"
 unzip -tq "build/artifacts/$file.zip"
-if [[ "${GITHUB_ACTIONS:-}" == true ]]; then
-  node installer/smoke.mjs "$app/Contents/MacOS/DevHarbor"
-fi

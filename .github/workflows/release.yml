@@ -81,7 +81,12 @@ jobs:
         run: |
           ./installer/windows.ps1
           ./installer/test-windows.ps1
-      - name: Build DMG, verify app signature and launch installed bundle
+      - name: Set up Python for the Finder layout
+        if: runner.os == 'macOS'
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - name: Build and mount DMG, verify Finder layout and launch installed bundle
         if: runner.os == 'macOS'
         run: bash installer/macos.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -153,8 +158,10 @@ jobs:
           ### Downloads
 
           - **Windows x64** — run `DevHarbor-Setup.exe` for a per-user installation, or extract `DevHarbor-Windows-x64.zip` for the portable build.
-          - **Mac with Apple silicon** — open `DevHarbor-macOS-Apple-Silicon.dmg` and drag DevHarbor into Applications.
-          - **Mac with Intel** — use `DevHarbor-macOS-Intel.dmg`. ZIP archives are also available for both Mac architectures.
+          - **Mac with Apple silicon** (M1, M2 or later) — open `DevHarbor-macOS-Apple-Silicon.dmg`.
+          - **Mac with Intel** — use `DevHarbor-macOS-Intel.dmg`. ZIP archives are available for both Mac architectures.
+
+          On macOS, drag the app along the arrow into Applications. For the first launch, see the [Mac installation guide](https://swat1x.github.io/devharbor/#mac).
 
           The Windows build has no publisher certificate. The macOS builds use ad hoc signatures and are not notarized. Check downloads against `SHA256SUMS.txt`. Run only local project commands you trust.
 

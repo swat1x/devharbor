@@ -40,7 +40,9 @@ Save each project's working directories, environment and service descriptions. S
 | macOS / Apple silicon | [Apple silicon DMG](https://github.com/swat1x/devharbor/releases/latest/download/DevHarbor-macOS-Apple-Silicon.dmg) | [Apple silicon ZIP](https://github.com/swat1x/devharbor/releases/latest/download/DevHarbor-macOS-Apple-Silicon.zip) |
 | macOS / Intel | [Intel DMG](https://github.com/swat1x/devharbor/releases/latest/download/DevHarbor-macOS-Intel.dmg) | [Intel ZIP](https://github.com/swat1x/devharbor/releases/latest/download/DevHarbor-macOS-Intel.zip) |
 
-The Windows installer runs per user, creates a Start menu shortcut and offers an optional desktop shortcut. For the ZIP, extract the entire folder before launching `DevHarbor.exe`. On macOS, open the disk image and drag DevHarbor into Applications.
+The [download page](https://swat1x.github.io/devharbor/) shows builds for your operating system. The Windows installer creates a Start menu shortcut for the current user and offers an optional desktop shortcut. For the ZIP, extract the entire folder before launching `DevHarbor.exe`.
+
+On a Mac with an M-series chip, including M2, choose Apple silicon. Open the DMG and drag DevHarbor along the arrow into Applications. See [Installing and opening DevHarbor on macOS](https://swat1x.github.io/devharbor/#mac) for first-launch instructions.
 
 The Windows build has no publisher certificate. The Mac builds use ad hoc signatures without Apple notarization. Your OS may display a warning or block the application. Check the [SHA-256 manifest](https://github.com/swat1x/devharbor/releases/latest/download/SHA256SUMS.txt) for your download.
 

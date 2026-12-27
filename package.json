@@ -1,6 +1,6 @@
 {
   "name": "devharbor",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Local development console for Compose, Spring Boot and processes",
   "main": "main.mjs",
   "scripts": {

@@ -21,11 +21,11 @@ git push origin v1.0.1
 - Linux runs the real Docker Compose and standalone-container lifecycle tests.
 - Windows x64, macOS Apple silicon and macOS Intel run the core and Electron interaction suites. Each runner packages and launches its own native desktop build and checks the bundled MCP adapter.
 - Windows uses a pinned, SHA-256-checked portable Inno Setup compiler. The runner installs the per-user package, verifies the Start menu shortcut, launches the app and uninstalls it. The user profile is retained.
-- macOS verifies the architecture, applies an ad hoc signature and checks both the disk image and the ZIP.
+- macOS signs the app locally, builds a Finder window from `installer/dmg-layout.json` and embeds both standard and Retina artwork. CI mounts the compressed image read-only and checks icon positions, the backdrop, the Applications link, the architecture and the ad hoc signature. It copies the app out of that image and tests the resulting installation and its MCP adapter.
 - Verification waits for all required jobs, checks the file set, tests the archives and creates the checksums. The publishing job alone receives repository write permission. It downloads the verified files without checking out or running repository code.
 
 ## Local builds
 
-From a clean checkout run `npm ci` and `npm run package`. On Windows run `./installer/windows.ps1` in PowerShell. On macOS run `bash installer/macos.sh`. The installer and archives go to `build/artifacts/`. The extra launch tests run on disposable GitHub-hosted runners with an empty DevHarbor profile.
+From a clean checkout run `npm ci` and `npm run package`. On Windows run `./installer/windows.ps1` in PowerShell. On macOS install Python 3.11 or newer and the Xcode command line tools, then run `bash installer/macos.sh`. The script installs hash-pinned Python packages in `build/dmg-env/`. The installer and archives go to `build/artifacts/`. The extra launch tests run on disposable GitHub-hosted runners with an empty DevHarbor profile.
 
 This release path has no publisher certificate or Apple notarization credentials. Do not commit credentials or personal project settings.

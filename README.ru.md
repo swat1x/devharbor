@@ -49,7 +49,9 @@
 | macOS / Apple silicon | [Apple silicon DMG](https://github.com/swat1x/devharbor/releases/latest/download/DevHarbor-macOS-Apple-Silicon.dmg) | [Apple silicon ZIP](https://github.com/swat1x/devharbor/releases/latest/download/DevHarbor-macOS-Apple-Silicon.zip) |
 | macOS / Intel | [Intel DMG](https://github.com/swat1x/devharbor/releases/latest/download/DevHarbor-macOS-Intel.dmg) | [Intel ZIP](https://github.com/swat1x/devharbor/releases/latest/download/DevHarbor-macOS-Intel.zip) |
 
-В Windows откройте установщик. Приложение установится для текущего пользователя без прав администратора. Оно появится в меню «Пуск». Ярлык на рабочем столе можно выбрать при установке. Чтобы использовать версию из ZIP, распакуйте всю папку и откройте `DevHarbor.exe`. В macOS откройте DMG и перетащите DevHarbor в Applications.
+[Страница загрузки](https://swat1x.github.io/devharbor/) подбирает сборки для вашей ОС. В Windows установщик добавляет приложение в меню «Пуск» текущего пользователя без прав администратора. Ярлык на рабочем столе можно выбрать при установке. Чтобы использовать версию из ZIP, распакуйте всю папку и откройте `DevHarbor.exe`.
+
+Для Mac с чипом серии M, включая M2, выберите Apple silicon. Откройте DMG и перетащите DevHarbor по стрелке в «Программы». Подробнее в [инструкции по установке и первому запуску на macOS](https://swat1x.github.io/devharbor/#mac).
 
 У Windows-сборки нет сертификата издателя. Сборки macOS подписаны локально без нотариализации Apple. Система может показать предупреждение или заблокировать запуск. Для проверки загрузки в релизе есть [контрольные суммы SHA-256](https://github.com/swat1x/devharbor/releases/latest/download/SHA256SUMS.txt).
 
