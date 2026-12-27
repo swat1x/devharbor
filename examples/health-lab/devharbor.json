@@ -3,7 +3,7 @@
     "name": "health-lab",
     "type": "process",
     "group": "Backend",
-    "description": "Проверка готовности HTTP",
+    "description": "HTTP /health",
     "command": "node server.mjs",
     "dir": ".",
     "port": 18761,

@@ -13,7 +13,7 @@ mkdir -p build/artifacts
 stage="$(mktemp -d "$PWD/build/dmg.XXXXXX")"
 codesign --force --deep --sign - "$app"
 codesign --verify --deep --strict --verbose=2 "$app"
-lipo -verify_arch "$(uname -m)" "$app/Contents/MacOS/DevHarbor"
+lipo "$app/Contents/MacOS/DevHarbor" -verify_arch "$(uname -m)"
 ditto "$app" "$stage/DevHarbor.app"
 ln -s /Applications "$stage/Applications"
 hdiutil create -quiet -ov -format UDZO -fs HFS+ -volname DevHarbor -srcfolder "$stage" "build/artifacts/$file.dmg"
