@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#020f1e" />
+    <meta name="color-scheme" content="dark" />
+    <title>DevHarbor — Local development console for Windows and macOS</title>
+    <meta
+      name="description"
+      content="Run Docker Compose, Spring Boot, Node.js and Python together. Check ports, service health and logs in one desktop app for Windows and macOS."
+    />
+    <link rel="canonical" href="https://swat1x.github.io/devharbor/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="DevHarbor" />
+    <meta property="og:url" content="https://swat1x.github.io/devharbor/" />
+    <meta property="og:title" content="DevHarbor — Your local stack in one window" />
+    <meta
+      property="og:description"
+      content="Run Docker Compose, Spring Boot, Node.js and Python services together. Download DevHarbor for Windows or macOS."
+    />
+    <meta property="og:image" content="https://swat1x.github.io/devharbor/devharbor-preview.png" />
+    <meta property="og:image:secure_url" content="https://swat1x.github.io/devharbor/devharbor-preview.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1280" />
+    <meta property="og:image:height" content="640" />
+    <meta
+      property="og:image:alt"
+      content="DevHarbor service dashboard under a lighthouse in a moonlit harbor"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="DevHarbor — Your local stack in one window" />
+    <meta
+      name="twitter:description"
+      content="Run Docker Compose, Spring Boot, Node.js and Python services together. Download for Windows or macOS."
+    />
+    <meta name="twitter:image" content="https://swat1x.github.io/devharbor/devharbor-preview.png" />
+    <meta
+      name="twitter:image:alt"
+      content="DevHarbor service dashboard under a lighthouse in a moonlit harbor"
+    />
+    <link rel="icon" href="assets/icon.png" type="image/png" />
+    <link rel="apple-touch-icon" href="assets/icon.png" />
+    <link rel="preload" href="assets/manrope-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="assets/harbor.webp" as="image" type="image/webp" />
+    <link rel="stylesheet" href="site.css" />
+    <script src="site.js" defer></script>
+  </head>
+  <body>
+    <svg class="glyphs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <symbol id="apple" viewBox="0 0 24 24">
+        <path
+          d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"
+        />
+      </symbol>
+      <symbol id="windows" viewBox="0 0 24 24">
+        <path d="M1 1h10.3v10.3H1zM12.7 1H23v10.3H12.7zM1 12.7h10.3V23H1zM12.7 12.7H23V23H12.7z" />
+      </symbol>
+      <symbol id="github" viewBox="0 0 24 24">
+        <path
+          d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"
+        />
+      </symbol>
+      <symbol id="external" viewBox="0 0 24 24">
+        <path
+          d="M5 19 19 5M6 5h13v13"
+          stroke="currentColor"
+          fill="none"
+          stroke-width="2.1"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+      </symbol>
+      <symbol id="download-icon" viewBox="0 0 24 24">
+        <path
+          d="M12 3v12m-5-5 5 5 5-5M4 16v3q0 2 2 2h12q2 0 2-2v-3"
+          stroke="currentColor"
+          stroke-width="1.85"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          fill="none"
+        />
+      </symbol>
+      <symbol id="close" viewBox="0 0 24 24">
+        <path d="M5 5 19 19M19 5 5 19" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+      </symbol>
+      <symbol id="globe" viewBox="0 0 24 24">
+        <g stroke="currentColor" fill="none" stroke-width="1.65">
+          <circle cx="12" cy="12" r="9.6" />
+          <ellipse cx="12" cy="12" rx="4.3" ry="9.6" />
+          <path d="M3 12h18" />
+        </g>
+      </symbol>
+    </svg>
+    <div class="harbor" aria-hidden="true"></div>
+    <header class="wrap">
+      <a class="brand" href="./" aria-label="DevHarbor"
+        ><img src="assets/logo.svg" width="38" height="38" alt="" />DevHarbor</a
+      >
+      <nav>
+        <a
+          class="doc"
+          href="https://github.com/swat1x/devharbor#readme"
+          data-ru-url="https://github.com/swat1x/devharbor/blob/main/README.ru.md"
+          ><span data-ru="Руководство">Documentation</span
+          ><svg aria-hidden="true"><use href="#external" /></svg
+        ></a>
+        <a href="https://github.com/swat1x/devharbor" class="repo" aria-label="GitHub" title="GitHub"
+          ><svg aria-hidden="true"><use href="#github" /></svg><span>GitHub</span></a
+        >
+        <button type="button" class="language" hidden aria-label="Переключить на русский" title="Русский">
+          <svg aria-hidden="true"><use href="#globe" /></svg><span>RU</span>
+        </button>
+      </nav>
+    </header>
+    <main>
+      <section class="intro wrap" aria-labelledby="headline">
+        <h1 id="headline">
+          <span data-ru="Локальный стек">Your local stack</span><br /><span
+            class="accent"
+            data-ru="в одном окне."
+            >in one window.</span
+          >
+        </h1>
+        <p
+          class="description"
+          data-ru="Запускайте Docker Compose, Spring Boot, Node.js и Python вместе. Проверяйте порты, следите за состоянием сервисов и читайте логи."
+        >
+          Run Docker Compose, Spring Boot, Node.js and Python together. Check ports, monitor service health
+          and read logs from your desktop.
+        </p>
+        <div
+          class="downloads"
+          id="download"
+          role="group"
+          aria-label="Download DevHarbor"
+          data-ru-label="Скачать DevHarbor"
+        >
+          <a
+            class="platform windows"
+            href="https://github.com/swat1x/devharbor/releases/latest/download/DevHarbor-Setup.exe"
+            aria-label="Download the Windows x64 installer"
+            data-ru-label="Скачать установщик для Windows x64"
+          >
+            <svg class="os-icon" aria-hidden="true"><use href="#windows" /></svg>
+            <span>Windows<small>x64 / EXE</small></span
+            ><svg class="save" aria-hidden="true"><use href="#download-icon" /></svg>
+          </a>
+          <a
+            class="platform mac"
+            href="https://github.com/swat1x/devharbor/releases/latest/download/DevHarbor-macOS-Apple-Silicon.dmg"
+            aria-label="Download for macOS on Apple silicon"
+            data-ru-label="Скачать для macOS на Apple silicon"
+          >
+            <svg class="os-icon" aria-hidden="true"><use href="#apple" /></svg>
+            <span>macOS<small>Apple silicon / DMG</small></span
+            ><svg class="save" aria-hidden="true"><use href="#download-icon" /></svg>
+          </a>
+          <a
+            class="platform mac"
+            href="https://github.com/swat1x/devharbor/releases/latest/download/DevHarbor-macOS-Intel.dmg"
+            aria-label="Download for macOS on Intel"
+            data-ru-label="Скачать для macOS на Intel"
+          >
+            <svg class="os-icon" aria-hidden="true"><use href="#apple" /></svg>
+            <span>macOS<small>Intel / DMG</small></span
+            ><svg class="save" aria-hidden="true"><use href="#download-icon" /></svg>
+          </a>
+        </div>
+        <div class="secondary">
+          <a class="versions" href="https://github.com/swat1x/devharbor/releases/latest"
+            ><span data-ru="ZIP-архивы и описание релиза">Portable ZIPs and release notes</span
+            ><svg aria-hidden="true"><use href="#external" /></svg
+          ></a>
+          <a
+            class="checksums"
+            href="https://github.com/swat1x/devharbor/releases/latest/download/SHA256SUMS.txt"
+            aria-label="Download SHA-256 checksums"
+            data-ru-label="Скачать контрольные суммы SHA-256"
+            >SHA-256<svg aria-hidden="true"><use href="#download-icon" /></svg
+          ></a>
+        </div>
+      </section>
+      <figure class="product wrap">
+        <a
+          class="screen"
+          href="assets/app-en.png"
+          aria-label="Enlarge the DevHarbor screenshot"
+          data-ru-label="Увеличить скриншот DevHarbor"
+        >
+          <img
+            src="assets/app-en.png"
+            alt="DevHarbor shows a running stack with Postgres, Redis, two Spring APIs and a Nuxt frontend."
+            width="1400"
+            height="910"
+            decoding="async"
+          />
+        </a>
+      </figure>
+      <aside class="notice wrap">
+        <strong data-ru="Перед установкой">Before you install</strong>
+        <p
+          data-ru="Сборка для Windows без сертификата издателя. Сборки для macOS подписаны локально и не прошли нотариализацию Apple. Система может показать предупреждение."
+        >
+          The Windows app has no publisher certificate. The macOS apps use ad hoc signatures without Apple
+          notarization. Your system may show a warning.
+        </p>
+      </aside>
+    </main>
+    <footer class="wrap">
+      <span><img src="assets/logo.svg" width="22" height="22" alt="" />DevHarbor</span>
+      <nav>
+        <a
+          href="https://github.com/swat1x/devharbor#quick-start"
+          data-ru-url="https://github.com/swat1x/devharbor/blob/main/README.ru.md#быстрый-старт"
+          data-ru="Быстрый старт"
+          >Quick start</a
+        >
+        <a
+          href="https://github.com/swat1x/devharbor/blob/main/docs/MCP.md"
+          data-ru-url="https://github.com/swat1x/devharbor/blob/main/README.ru.md#mcp"
+          data-ru="Подключить MCP"
+          >Connect MCP</a
+        >
+        <a href="https://github.com/swat1x/devharbor/releases" data-ru="Все версии">All releases</a>
+      </nav>
+    </footer>
+    <dialog aria-label="Full-size screenshot" data-ru-label="Скриншот в полном размере">
+      <form method="dialog">
+        <button class="dismiss" aria-label="Close" data-ru-label="Закрыть" autofocus>
+          <svg aria-hidden="true"><use href="#close" /></svg>
+        </button>
+      </form>
+      <div class="full"><img alt="" width="1400" height="910" /></div>
+    </dialog>
+  </body>
+</html>
