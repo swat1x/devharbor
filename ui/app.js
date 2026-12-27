@@ -1364,8 +1364,13 @@ function settings() {
         await call('reloadLanguage')
         return false
       }
-      config = await call('init')
-      p = config.projects.find((x) => x.id === p?.id)
+      const next = await call('init')
+      const active = next.projects.find((x) => x.id === p?.id)
+      // The project list may have changed while the settings form was open.
+      // Never reuse a previous project's report with a missing selection.
+      if (!active && (p || next.projects.length)) return init()
+      config = next
+      p = active
       frame()
       await refresh()
     },

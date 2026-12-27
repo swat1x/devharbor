@@ -23,6 +23,11 @@ if ($installed.ExitCode -ne 0) {throw 'Installer returned a failure code'}
 $after = (Get-ChildItem -LiteralPath $dir -File -Recurse -Force | Measure-Object Length -Sum).Sum
 Write-Output "Installed size in bytes including uninstaller, before=$before after=$after"
 if ($after -gt 25000000 -or $after -gt ($before / 10)) {throw 'Unexpected Windows upgrade footprint'}
+$entry = Get-ItemProperty -LiteralPath 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\dev.devharbor.desktop_is1'
+$version = (Get-Content -LiteralPath 'package.json' -Raw | ConvertFrom-Json).version
+$reported = [int64]$entry.EstimatedSize * 1024
+Write-Output "Windows Installed apps entry: v$($entry.DisplayVersion), $reported bytes"
+if ($entry.DisplayVersion -ne $version -or $reported -le 0 -or $reported -gt 25000000) {throw 'Stale version or size in Windows Installed apps'}
 if ((Get-Content -LiteralPath $keep -Raw) -ne 'preserve' -or (Get-Content -LiteralPath $config -Raw) -ne $fixture) {throw 'Upgrade changed user data'}
 foreach ($file in @('libEGL.dll','icudtl.dat','locales\ru.pak','resources\app\main.mjs','resources\app\dist\app.js','LICENSES.chromium.html')) {
   if (Test-Path -LiteralPath (Join-Path $dir $file)) {throw "Leftover runtime file $file"}

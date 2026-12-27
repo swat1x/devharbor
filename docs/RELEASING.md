@@ -7,11 +7,11 @@ The [Build and release workflow](../.github/workflows/release.yml) runs checks o
 1. Use `npm version 1.1.0 --no-git-tag-version` with the next stable version. Match it in `native/Cargo.toml`, then run `cargo generate-lockfile --manifest-path native/Cargo.toml --offline` or `cargo check --manifest-path native/Cargo.toml` after building the web assets. Review the lockfiles.
 2. Regenerate the bilingual screenshots with `npm run screenshots` when the UI changes. Push the reviewed commit to `main`.
 3. Check that [Actions](https://github.com/swat1x/devharbor/actions/workflows/release.yml) passed for that commit. Download the build artifacts for any extra platform checks.
-4. From that exact commit, create and push its annotated version tag. For example, for version 1.0.1 run
+4. From that exact commit, create and push its annotated version tag. For version 1.1.0 run
 
 ```sh
-git tag -a v1.0.1 -m "DevHarbor v1.0.1"
-git push origin v1.0.1
+git tag -a v1.1.0 -m "DevHarbor v1.1.0"
+git push origin refs/tags/v1.1.0
 ```
 
 5. Verify the [published release](https://github.com/swat1x/devharbor/releases), all six downloads and `SHA256SUMS.txt`. Use a new version for corrections to a public release.
