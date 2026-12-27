@@ -43,8 +43,28 @@
     <link rel="apple-touch-icon" href="assets/icon.png" />
     <link rel="preload" href="assets/manrope-latin.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="assets/harbor.webp" as="image" type="image/webp" />
-    <link rel="stylesheet" href="site.css" />
-    <script src="site.js" defer></script>
+    <script>
+      // Filter before first paint. MacIntel is also reported by Apple silicon browsers.
+      ;(() => {
+        const { userAgentData: hints, userAgent: ua, platform, maxTouchPoints } = navigator
+        const mobile =
+          hints?.mobile ||
+          /Android|iPhone|iPad|iPod|Mobile\/|Windows Phone/i.test(ua) ||
+          (/^Mac/.test(platform) && maxTouchPoints > 1)
+        const os = hints?.platform || platform || ''
+        let detected = 'all'
+        if (!mobile) {
+          if (/Macintosh|Mac OS X/i.test(ua) || /^Mac/i.test(os)) detected = 'mac'
+          else if (/Windows NT/i.test(ua) || /^Win/i.test(os)) detected = 'win'
+        }
+        const root = document.documentElement
+        root.dataset.system = detected
+        root.dataset.os = location.hash === '#mac' ? 'mac' : detected
+      })()
+    </script>
+    <link rel="stylesheet" href="site.css?v=101" />
+    <script src="site.js?v=101" defer></script>
+    <script src="verify.js?v=101" defer></script>
   </head>
   <body>
     <svg class="glyphs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -90,6 +110,25 @@
           <ellipse cx="12" cy="12" rx="4.3" ry="9.6" />
           <path d="M3 12h18" />
         </g>
+      </symbol>
+      <symbol id="book" viewBox="0 0 24 24">
+        <path
+          d="M12 6C9 4 5 4 2 5v14c3-1 7-1 10 1 3-2 7-2 10-1V5c-3-1-7-1-10 1zm0 0v14"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linejoin="round"
+        />
+      </symbol>
+      <symbol id="swap" viewBox="0 0 24 24">
+        <path
+          d="M4 7h16l-4-4M20 17H4l4 4"
+          stroke="currentColor"
+          fill="none"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          stroke-width="2"
+        />
       </symbol>
     </svg>
     <div class="harbor" aria-hidden="true"></div>
@@ -143,33 +182,58 @@
             data-ru-label="Скачать установщик для Windows x64"
           >
             <svg class="os-icon" aria-hidden="true"><use href="#windows" /></svg>
-            <span>Windows<small>x64 / EXE</small></span
+            <span>Windows x64<small data-ru="Установщик / EXE">Installer / EXE</small></span
             ><svg class="save" aria-hidden="true"><use href="#download-icon" /></svg>
           </a>
           <a
-            class="platform mac"
+            class="platform portable"
+            href="https://github.com/swat1x/devharbor/releases/latest/download/DevHarbor-Windows-x64.zip"
+            aria-label="Download the portable Windows x64 ZIP"
+            data-ru-label="Скачать ZIP для Windows x64 без установки"
+          >
+            <svg class="os-icon" aria-hidden="true" viewBox="0 0 24 24">
+              <path
+                d="M4 3h16v18H4zM10 3v3h3v3h-3v3h3v3h-3v3h3"
+                stroke="currentColor"
+                fill="none"
+                stroke-width="1.9"
+                stroke-linejoin="round"
+              />
+            </svg>
+            <span>Windows x64<small data-ru="Без установки / ZIP">Portable / ZIP</small></span>
+            <svg class="save" aria-hidden="true"><use href="#download-icon" /></svg>
+          </a>
+          <a
+            class="platform mac silicon"
             href="https://github.com/swat1x/devharbor/releases/latest/download/DevHarbor-macOS-Apple-Silicon.dmg"
             aria-label="Download for macOS on Apple silicon"
             data-ru-label="Скачать для macOS на Apple silicon"
           >
             <svg class="os-icon" aria-hidden="true"><use href="#apple" /></svg>
-            <span>macOS<small>Apple silicon / DMG</small></span
+            <span>Apple silicon<small>M1, M2, M3… / DMG</small></span
             ><svg class="save" aria-hidden="true"><use href="#download-icon" /></svg>
           </a>
           <a
-            class="platform mac"
+            class="platform mac intel"
             href="https://github.com/swat1x/devharbor/releases/latest/download/DevHarbor-macOS-Intel.dmg"
             aria-label="Download for macOS on Intel"
             data-ru-label="Скачать для macOS на Intel"
           >
             <svg class="os-icon" aria-hidden="true"><use href="#apple" /></svg>
-            <span>macOS<small>Intel / DMG</small></span
+            <span>Mac Intel<small>x64 / DMG</small></span
             ><svg class="save" aria-hidden="true"><use href="#download-icon" /></svg>
           </a>
         </div>
         <div class="secondary">
+          <a class="mac-link" href="#mac"
+            ><svg aria-hidden="true"><use href="#book" /></svg
+            ><span data-ru="Первый запуск на Mac">Mac setup guide</span></a
+          >
+          <button type="button" class="platform-toggle" hidden aria-controls="download" aria-expanded="false">
+            <svg aria-hidden="true"><use href="#swap" /></svg><span></span>
+          </button>
           <a class="versions" href="https://github.com/swat1x/devharbor/releases/latest"
-            ><span data-ru="ZIP-архивы и описание релиза">Portable ZIPs and release notes</span
+            ><span data-ru="Весь релиз">Full release</span
             ><svg aria-hidden="true"><use href="#external" /></svg
           ></a>
           <a
@@ -179,6 +243,109 @@
             data-ru-label="Скачать контрольные суммы SHA-256"
             >SHA-256<svg aria-hidden="true"><use href="#download-icon" /></svg
           ></a>
+        </div>
+      </section>
+      <section id="mac" class="mac-guide wrap" aria-labelledby="mac-heading" tabindex="-1">
+        <div class="guide-steps">
+          <h2 id="mac-heading" data-ru="Первый запуск на Mac">First launch on Mac</h2>
+          <ol>
+            <li>
+              <h3 data-ru="Выберите сборку">Choose a download</h3>
+              <p
+                data-ru="Откройте меню Apple → «Об этом Mac». Для чипов M1, M2 и более новых выбирайте Apple silicon. Для процессора Intel — Mac Intel."
+              >
+                Open the Apple menu and choose About This Mac. For an M1, M2 or later Apple chip, choose Apple
+                silicon. For an Intel processor, choose Mac Intel.
+              </p>
+            </li>
+            <li>
+              <h3 data-ru="Перетащите DevHarbor в «Программы»">Drag DevHarbor into Applications</h3>
+              <p
+                data-ru="Проверьте скачанный DMG на этой странице. Откройте образ и перетащите значок по стрелке. Запустите приложение из папки «Программы»."
+              >
+                Verify your DMG on this page. Open it and drag the icon along the arrow.
+                Launch DevHarbor from Applications.
+              </p>
+            </li>
+            <li>
+              <h3 data-ru="Если Apple не удалось проверить приложение">If Apple cannot verify the app</h3>
+              <p
+                data-ru="Сборка подписана локально и не прошла нотариализацию Apple. Нажмите «Готово». Только если доверяете источнику и проверили файл, откройте «Системные настройки» → «Конфиденциальность и безопасность» → «Безопасность»."
+              >
+                This build uses a local signature without Apple notarization. Click Done. Only if you trust
+                the source and have verified the file, go to System Settings → Privacy &amp; Security →
+                Security.
+              </p>
+              <p
+                data-ru="У записи DevHarbor нажмите «Всё равно открыть» и подтвердите. Кнопка доступна около часа после попытки запуска. Если macOS сообщает о вредоносном ПО или повреждении файла, не открывайте его."
+              >
+                Choose Open Anyway for DevHarbor and confirm. This option is available for about an hour after
+                you try to open the app. If macOS reports malware or damage, do not open it.
+              </p>
+              <a
+                class="support"
+                href="https://support.apple.com/en-us/guide/mac-help/mh40616/mac"
+                data-ru-url="https://support.apple.com/ru-ru/guide/mac-help/mh40616/mac"
+                ><span data-ru="Инструкция Apple">Apple's instructions</span
+                ><svg aria-hidden="true"><use href="#external" /></svg
+              ></a>
+            </li>
+          </ol>
+        </div>
+        <div class="guide-tools">
+          <div class="dmg-window" aria-hidden="true">
+            <div class="dmg-title">DevHarbor</div>
+            <div class="dmg-art">
+              <div class="dmg-icon">
+                <img src="assets/icon.png" width="112" height="112" alt="" />
+                <span>DevHarbor</span>
+              </div>
+              <div class="dmg-icon">
+                <svg viewBox="0 0 112 112">
+                  <defs>
+                    <linearGradient id="folder-tones" x2="0" y2="1">
+                      <stop stop-color="#96dcff" />
+                      <stop offset="1" stop-color="#439bec" />
+                    </linearGradient>
+                  </defs>
+                  <path fill="#3491cf" d="M3 25q0-9 10-9h29l11 10h46q10 0 10 10v50H3z" />
+                  <rect fill="#d4f1ff" x="6" y="31" width="100" height="52" rx="6" />
+                  <rect fill="url(#folder-tones)" x="2" y="34" width="108" height="64" rx="9" />
+                  <path
+                    stroke="#3074b5"
+                    opacity=".8"
+                    fill="none"
+                    stroke-width="5"
+                    stroke-linecap="round"
+                    d="m43 82 17-31m-7 0 17 31M37 73h38"
+                  />
+                </svg>
+                <span data-ru="Программы">Applications</span>
+              </div>
+            </div>
+          </div>
+          <div id="verify" class="file-check">
+            <h3 data-ru="Проверка файла DMG">Verify your DMG</h3>
+            <div class="file-picker" hidden>
+              <p
+                data-ru="Браузер сверит SHA-256 с последним релизом на GitHub. Файл останется на вашем устройстве."
+              >
+                Your browser compares the SHA-256 checksum with the latest GitHub release. Your file stays on
+                this device.
+              </p>
+              <label class="choose">
+                <input type="file" accept=".dmg" />
+                <span data-ru="Выбрать DMG">Choose a DMG</span>
+              </label>
+              <output role="status" aria-live="polite"></output>
+            </div>
+            <a
+              class="manifest"
+              href="https://github.com/swat1x/devharbor/releases/latest/download/SHA256SUMS.txt"
+              data-ru="Скачать контрольные суммы SHA-256"
+              >Download SHA-256 checksums</a
+            >
+          </div>
         </div>
       </section>
       <figure class="product wrap">
@@ -200,10 +367,9 @@
       <aside class="notice wrap">
         <strong data-ru="Перед установкой">Before you install</strong>
         <p
-          data-ru="Сборка для Windows без сертификата издателя. Сборки для macOS подписаны локально и не прошли нотариализацию Apple. Система может показать предупреждение."
+          data-ru="У сборки Windows нет сертификата издателя. При установке система может показать предупреждение."
         >
-          The Windows app has no publisher certificate. The macOS apps use ad hoc signatures without Apple
-          notarization. Your system may show a warning.
+          The Windows app has no publisher certificate. Windows may show a warning during installation.
         </p>
       </aside>
     </main>

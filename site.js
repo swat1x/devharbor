@@ -1,4 +1,6 @@
 const language = document.querySelector('.language')
+const root = document.documentElement
+const platforms = document.querySelector('.platform-toggle')
 const screenLink = document.querySelector('.screen')
 const screenshot = screenLink.querySelector('img')
 const lightbox = document.querySelector('dialog')
@@ -9,8 +11,31 @@ const captions = {
 }
 const titles = {
   en: document.title,
-  ru: 'DevHarbor — Локальная среда разработки для Windows и macOS',
+  ru: 'DevHarbor — Локальная консоль разработки для Windows и macOS',
 }
+function showPlatform() {
+  const { os, system } = root.dataset
+  const ru = root.lang === 'ru'
+  const name = os === 'mac' ? 'macOS' : os === 'win' ? 'Windows' : null
+  document.title = name
+    ? titles[root.lang].replace(ru ? 'Windows и macOS' : 'Windows and macOS', name)
+    : titles[root.lang]
+  platforms.hidden = !system || (system === 'all' && os === 'all')
+  platforms.setAttribute('aria-expanded', String(os === 'all'))
+  const original = system === 'mac' ? 'macOS' : 'Windows'
+  platforms.querySelector('span').textContent =
+    os === 'all' ? (ru ? 'Только ' : 'Only ') + original : ru ? 'Все платформы' : 'All platforms'
+}
+platforms.addEventListener('click', () => {
+  if (location.hash === '#mac') history.replaceState(null, '', location.pathname + location.search)
+  root.dataset.os = root.dataset.os === 'all' ? root.dataset.system : 'all'
+  showPlatform()
+})
+window.addEventListener('hashchange', () => {
+  if (location.hash === '#mac') root.dataset.os = 'mac'
+  else if (!location.hash) root.dataset.os = root.dataset.system
+  showPlatform()
+})
 const text = Array.from(document.querySelectorAll('[data-ru]'), (node) => [node, node.textContent])
 const labels = Array.from(document.querySelectorAll('[data-ru-label]'), (node) => [
   node,
@@ -20,7 +45,7 @@ const links = Array.from(document.querySelectorAll('[data-ru-url]'), (node) => [
 function setLanguage(lang) {
   const ru = lang === 'ru'
   document.documentElement.lang = lang
-  document.title = titles[lang]
+  showPlatform()
   for (const [node, english] of text) node.textContent = ru ? node.dataset.ru : english
   for (const [node, english] of labels) node.setAttribute('aria-label', ru ? node.dataset.ruLabel : english)
   for (const [node, english] of links) node.href = ru ? node.dataset.ruUrl : english
@@ -32,6 +57,7 @@ function setLanguage(lang) {
   screenLink.href = 'assets/app-' + lang + '.png'
   if (screenshot.src !== screenLink.href) screenshot.src = screenLink.href
   screenshot.alt = captions[lang]
+  document.dispatchEvent(new Event('devharbor:language'))
 }
 let preferred = /^ru(?:-|$)/i.test(navigator.language) ? 'ru' : 'en'
 try {

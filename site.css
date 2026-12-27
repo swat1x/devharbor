@@ -235,7 +235,8 @@ h1 {
   font-size: 11.5px;
   letter-spacing: 0.01em;
 }
-.windows {
+.windows,
+[data-os='mac'] .silicon {
   background: #75f1cf;
   color: #06202b;
   border-color: #9af9df;
@@ -243,35 +244,255 @@ h1 {
     inset 0 1px #ffffff59,
     0 7px 30px #17d7b51a;
 }
-.windows small {
+.windows small,
+[data-os='mac'] .silicon small {
   color: #184f52;
 }
 .windows .os-icon {
   width: 22px;
   height: 22px;
 }
-.windows .save {
+.windows .save,
+[data-os='mac'] .silicon .save {
   color: #143937;
 }
 .secondary {
-  gap: 24px;
+  flex-wrap: wrap;
+  gap: 0 22px;
   font-size: 13px;
   margin-top: 9px;
   color: #a9bfd5;
 }
-.secondary a {
+.secondary a,
+.platform-toggle {
   gap: 6px;
 }
-.secondary a + a {
-  position: relative;
+.platform-toggle {
+  display: inline-flex;
+  align-items: center;
+  min-height: 42px;
 }
-.secondary a + a::before {
+.mac-link,
+.support {
+  color: var(--mint);
+  font-weight: 700;
+}
+[data-os='mac'] .windows,
+[data-os='mac'] .notice,
+[data-os='win'] .mac,
+[data-os='win'] .mac-link,
+html:not([data-os='win']) .portable,
+html:not([data-os='mac']) .mac-guide:not(:target) {
+  display: none;
+}
+[data-os='win'] .downloads .platform,
+[data-os='mac'] .downloads .platform {
+  min-width: 190px;
+}
+.mac-guide {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.03fr);
+  gap: clamp(32px, 5vw, 76px);
+  margin-bottom: clamp(54px, 6vw, 86px);
+  padding: clamp(24px, 3.8vw, 56px);
+  background: linear-gradient(135deg, #0c2036ed, #061626);
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  scroll-margin-top: 24px;
+  color: #c1d2e6;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.55;
+}
+.mac-guide:focus {
+  outline: 0;
+}
+.mac-guide h2,
+.mac-guide h3 {
+  margin: 0;
+  color: #f3f8ff;
+  line-height: 1.22;
+}
+.mac-guide h2 {
+  font-size: clamp(28px, 2.5vw, 38px);
+  font-weight: 800;
+  letter-spacing: -0.043em;
+}
+.mac-guide h3 {
+  font-size: 17px;
+  font-weight: 750;
+  letter-spacing: -0.015em;
+}
+.mac-guide p {
+  margin-top: 8px;
+  text-wrap: pretty;
+}
+.mac-guide ol {
+  margin: 28px 0 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: guide;
+}
+.mac-guide li {
+  position: relative;
+  padding-left: 44px;
+  counter-increment: guide;
+}
+.mac-guide li + li {
+  margin-top: 23px;
+}
+.mac-guide li::before {
+  content: counter(guide);
+  position: absolute;
+  top: -4px;
+  left: 0;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+  color: var(--mint);
+  background: #70f5d318;
+  border: 1px solid #70f5d330;
+  border-radius: 50%;
+}
+.support,
+.manifest {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 14px;
+  color: var(--mint);
+  font-weight: 700;
+  margin-top: 12px;
+}
+.guide-tools {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 24px;
+}
+.dmg-window {
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid #a2d4eb50;
+  box-shadow: 0 16px 42px #0004;
+}
+.dmg-title {
+  background: #28313f;
+  position: relative;
+  display: grid;
+  place-items: center;
+  color: #edf2ff;
+  font-size: 12px;
+  height: 32px;
+  letter-spacing: -0.02em;
+  font-weight: 700;
+}
+.dmg-title::before {
   content: '';
   position: absolute;
-  left: -12px;
-  height: 12px;
-  width: 1px;
-  background: #a4cae354;
+  left: 14px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #ff655b;
+  box-shadow:
+    15px 0 #febd41,
+    30px 0 #39cb53;
+}
+.dmg-art {
+  position: relative;
+  aspect-ratio: 720/444;
+  background: center / cover no-repeat url(assets/installer.webp);
+  container-type: inline-size;
+}
+.dmg-icon {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  position: absolute;
+  top: 55.856%;
+  left: 25%;
+  transform: translateX(-50%);
+  width: 15.556%;
+}
+.dmg-icon + .dmg-icon {
+  left: 75%;
+}
+.dmg-icon img,
+.dmg-icon svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  filter: drop-shadow(0 3px 4px #0004);
+}
+.dmg-icon span {
+  margin-top: 5%;
+  color: white;
+  font-family: system-ui, sans-serif;
+  font-size: 11px;
+  font-size: clamp(8px, 2.2cqw, 14px);
+  line-height: 1.2;
+  font-weight: 500;
+  text-shadow: 0 1px 5px #000;
+}
+.file-check {
+  border-top: 1px solid var(--line);
+  padding-top: 22px;
+  font-size: 14px;
+  color: var(--mist);
+}
+.file-check h3 {
+  font-size: 16px;
+}
+.choose {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
+  position: relative;
+  border: 1px solid #70f5d360;
+  color: var(--mint);
+  background: #70f5d30f;
+  font-weight: 700;
+  padding: 10px 19px;
+  border-radius: 12px;
+  margin-top: 14px;
+  overflow: hidden;
+}
+.choose input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.choose input::file-selector-button {
+  cursor: pointer;
+}
+.choose:focus-within {
+  outline: 3px solid var(--mint);
+  outline-offset: 3px;
+}
+.file-check output:not(:empty) {
+  display: block;
+  margin: 12px 0 0;
+  color: #d4e5f7;
+}
+.file-check output[data-state='ok'] {
+  color: var(--mint);
+}
+.file-check output:is([data-state='wrong'], [data-state='retry'], [data-state='mismatch']) {
+  color: #ffd196;
+}
+.manifest {
+  color: #c3d6e8;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .screen {
   display: block;
@@ -375,6 +596,8 @@ html:has(dialog[open]) {
 @media (hover: hover) {
   nav a:hover,
   .secondary a:hover,
+  .secondary button:hover,
+  .mac-guide a:hover,
   .language:hover,
   .dismiss:hover {
     color: var(--mint);
@@ -389,9 +612,16 @@ html:has(dialog[open]) {
     background-color: #153651;
     border-color: #86e9ec9e;
   }
-  .windows:hover {
+  .windows:hover,
+  [data-os='mac'] .silicon:hover {
     background-color: #a1ffe5;
     box-shadow: 0 4px 28px #5effc528;
+  }
+  .choose:hover {
+    background: #70f5d320;
+  }
+  .support:hover {
+    text-decoration: underline;
   }
 }
 .platform:active {
@@ -439,6 +669,25 @@ html:has(dialog[open]) {
   }
 }
 @media (max-width: 960px) {
+  .mac-guide {
+    gap: 24px;
+    font-size: 14px;
+  }
+  .mac-guide h3 {
+    font-size: 16px;
+  }
+  .mac-guide li {
+    padding-left: 36px;
+  }
+  .mac-guide li::before {
+    height: 25px;
+    width: 25px;
+    top: -2px;
+  }
+  .secondary {
+    gap: 0 15px;
+    font-size: 12px;
+  }
   header {
     height: 84px;
   }
@@ -483,6 +732,36 @@ html:has(dialog[open]) {
   }
 }
 @media (max-width: 730px) {
+  .mac-guide {
+    grid-template-columns: 1fr;
+    padding: 22px;
+    gap: 26px;
+    border-radius: 18px;
+  }
+  .guide-tools {
+    gap: 18px;
+  }
+  .dmg-title {
+    font-size: 11px;
+    height: 26px;
+  }
+  .dmg-title::before {
+    width: 7px;
+    height: 7px;
+    box-shadow:
+      12px 0 #febd41,
+      24px 0 #39cb53;
+  }
+  .mac-guide ol {
+    margin-top: 23px;
+  }
+  .mac-guide li + li {
+    margin-top: 20px;
+  }
+  [data-os='win'] .downloads .platform,
+  [data-os='mac'] .downloads .platform {
+    min-width: 0;
+  }
   .wrap {
     width: min(90%, 560px);
   }
@@ -544,19 +823,19 @@ html:has(dialog[open]) {
     gap: 12px;
     border-radius: 13px;
   }
-  .windows {
+  html:not([data-os='win']) .windows {
     grid-column: 1/-1;
   }
-  .windows > span {
+  html:not([data-os='win']) .windows > span {
     display: flex;
     gap: 9px;
     align-items: center;
   }
-  .windows small {
+  html:not([data-os='win']) .windows small {
     margin-top: 0;
     font-size: 12px;
   }
-  .windows .save {
+  html:not([data-os='win']) .windows .save {
     display: block;
     margin-left: 0;
   }
@@ -571,11 +850,12 @@ html:has(dialog[open]) {
   .secondary {
     justify-content: center;
     font-size: 12px;
-    gap: 20px;
+    gap: 0 16px;
     margin-top: 7px;
   }
-  .secondary a + a::before {
-    left: -10px;
+  [data-os='mac'] .secondary .mac-link {
+    flex-basis: 100%;
+    justify-content: center;
   }
   .screen {
     border-radius: 10px;
@@ -601,6 +881,15 @@ html:has(dialog[open]) {
   }
 }
 @media (max-width: 400px) {
+  .mac-guide {
+    padding: 17px;
+  }
+  .mac-guide h2 {
+    font-size: 25px;
+  }
+  .downloads .platform > span {
+    font-size: 13px;
+  }
   .platform {
     gap: 7px;
     padding-inline: 6px;
@@ -613,6 +902,7 @@ html:has(dialog[open]) {
     font-size: 14px;
   }
   .secondary {
+    gap: 0 10px;
     font-size: 11px;
   }
   .secondary a {
