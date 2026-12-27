@@ -5,7 +5,7 @@ export function systemLanguage(value) {
 }
 const renderer = typeof document !== 'undefined'
 let current = renderer
-  ? systemLanguage(new URLSearchParams(location.search).get('lang') || navigator.language)
+  ? systemLanguage(new URLSearchParams(location.search).get('lang') || window.__DEVHARBOR_LOCALE__ || navigator.language)
   : 'ru'
 if (renderer) document.documentElement.lang = current
 

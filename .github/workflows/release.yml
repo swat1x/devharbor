@@ -33,6 +33,8 @@ jobs:
           node --input-type=commonjs <<'NODE'
           const version = require('./package.json').version
           const lock = require('./package-lock.json')
+          const nativeVersion = require('fs').readFileSync('native/Cargo.toml','utf8').match(/^version = "([^"]+)"$/m)?.[1]
+          if (nativeVersion !== version) throw Error('Rust version must match package.json')
           if (!/^\d+\.\d+\.\d+$/.test(version) || lock.version !== version || lock.packages[''].version !== version)
             throw Error('Package versions must match a stable semantic version')
           if (process.env.GITHUB_REF_TYPE === 'tag' && process.env.GITHUB_REF_NAME !== 'v'+version)
@@ -50,7 +52,7 @@ jobs:
 
   desktop:
     name: ${{ matrix.target }}
-    timeout-minutes: 25
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
@@ -71,11 +73,12 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - run: rustc --version && cargo --version
       - run: npm test
-      - name: Exercise Electron, drag and drop, tray and MCP approvals
+      - name: Exercise the system WebView, drag and drop, tray and MCP approvals
         run: npm run test:ui
       - run: npm run package
-      - name: Build and test installer and portable ZIP
+      - name: Build installer, upgrade v1.0.1, verify disk usage and portable ZIP
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
@@ -116,6 +119,9 @@ jobs:
           test "$(find . -type f | wc -l)" -eq "${#files[@]}"
           for file in "${files[@]}"; do
             test -s "$file"
+            bytes=$(stat -c %s "$file")
+            echo "$file  $bytes bytes" >> "$GITHUB_STEP_SUMMARY"
+            if (( bytes > 15000000 )); then echo "Package exceeds 15 MB budget: $file"; exit 1; fi
             if [[ "$file" == *.zip ]]; then unzip -tq "$file"; fi
           done
           sha256sum "${files[@]}" > SHA256SUMS.txt
@@ -154,6 +160,12 @@ jobs:
           sha256sum --check --strict SHA256SUMS.txt
           cat > "$RUNNER_TEMP/notes.md" <<'NOTES'
           DevHarbor is a desktop console for local development. Run Docker Compose, individual containers, Spring Boot, JavaScript and Python services together. Organize projects with tabs, check health from the tray, and connect Codex or Claude Code through local MCP.
+
+          ### Smaller desktop package
+
+          DevHarbor now uses a Rust engine and the system WebView (WebView2 on Windows, WebKit on macOS). The browser runtime is no longer bundled. Desktop startup needs no separate Node.js installation. The optional MCP adapter and JavaScript hooks still use Node.js.
+
+          Quit DevHarbor from the tray before updating. The Windows installer removes unchanged browser files from the original v1.0.0 and v1.0.1 installers. Extract portable ZIPs into a fresh folder. On Mac, replace DevHarbor in Applications. Projects and preferences stay in your existing profile.
 
           ### Downloads
 

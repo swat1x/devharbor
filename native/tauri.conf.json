@@ -1,0 +1,17 @@
+{
+  "productName": "DevHarbor",
+  "version": "../package.json",
+  "identifier": "dev.devharbor.desktop",
+  "build": { "frontendDist": "../build/web" },
+  "app": {
+    "windows": [],
+    "security": {
+      "capabilities": [],
+      "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost; object-src 'none'; frame-src 'none'; base-uri 'none'"
+    }
+  },
+  "bundle": {
+    "active": false,
+    "icon": ["../dist/icon.ico", "../dist/icon.png", "../dist/icon.icns"]
+  }
+}

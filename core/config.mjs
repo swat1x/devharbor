@@ -1,11 +1,9 @@
 import { t as tr } from './lang.mjs'
 import fs from 'node:fs'
 import path from 'node:path'
-import { randomUUID } from 'node:crypto'
 import { normalizeGroups } from './groups.mjs'
 
 export const win = process.platform === 'win32'
-export const id = () => randomUUID()
 const token = /^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,80}$/
 const str = (x) => (typeof x === 'string' ? x.trim() : '')
 function assert(ok, msg) {
@@ -89,21 +87,4 @@ export function validate(data) {
     return row
   })
   return normalizeGroups({ name: str(data.name), root: path.resolve(root), groups: data.groups, services })
-}
-
-export function write(file, data) {
-  fs.mkdirSync(path.dirname(file), { recursive: true })
-  fs.writeFileSync(file + '.tmp', JSON.stringify(data, null, 2), { mode: 0o600 })
-  fs.renameSync(file + '.tmp', file)
-}
-export function load(file, fallback) {
-  try {
-    return JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''))
-  } catch (e) {
-    if (e.code === 'ENOENT') return fallback
-    throw e
-  }
-}
-export function initial() {
-  return { projects: [], interval: 5, mcp: true, closeToTray: true, language: 'auto' }
 }

@@ -1,3 +1,4 @@
+import './host.js'
 import { t as tr } from '../core/lang.mjs'
 import { templates, commandFor, fromPreset, npmPresets, pyPresets } from './presets.js'
 import '@fontsource-variable/manrope'

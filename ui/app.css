@@ -62,7 +62,6 @@ button {
   color: var(--sub);
   font-weight: 620;
   font-size: 13px;
-  -webkit-app-region: no-drag;
 }
 button:hover:not(:disabled) {
   background: var(--soft);
@@ -130,7 +129,8 @@ header {
   border-bottom: 1px solid var(--stroke);
   padding-left: 22px;
   gap: 15px;
-  -webkit-app-region: drag;
+  -webkit-user-select: none;
+  user-select: none;
 }
 .brand {
   font-size: 19px;

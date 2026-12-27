@@ -15,19 +15,25 @@ const dir = path.join(
   win ? process.env.APPDATA : path.join(os.homedir(), 'Library/Application Support'),
   'DevHarbor',
 )
-assert.ok(!fs.existsSync(path.join(dir, 'projects.json')), 'Expected a clean runner')
+const profile = path.join(dir, 'projects.json')
+const previous = fs.existsSync(profile) ? fs.readFileSync(profile, 'utf8') : null
+if (previous) assert.deepEqual(JSON.parse(previous).projects, [], 'Expected an empty test profile')
 const exe = path.resolve(process.argv[2])
 const installed = path.resolve(path.dirname(exe), win ? 'resources/app' : '../Resources/app')
 for (const part of [
-  'tray.mjs',
-  'tray.cjs',
-  'dist/app.js',
-  'dist/tray.html',
+  'dist/connect.cjs',
+  'dist/NATIVE_NOTICES.txt',
   'dist/skills/devharbor/SKILL.md',
   'dist/mcp.cjs',
 ]) {
   assert.ok(fs.existsSync(path.join(installed, part)), 'Missing ' + part)
 }
+assert.equal(
+  JSON.parse(fs.readFileSync(path.join(installed, 'package.json'))).version,
+  JSON.parse(fs.readFileSync('package.json')).version,
+)
+assert(!fs.existsSync(path.join(installed, 'main.mjs')))
+assert(fs.statSync(exe).size < 20_000_000)
 const runtime = spawn(exe, [], { cwd: path.dirname(exe), stdio: 'inherit', windowsHide: true })
 const client = new Client({ name: 'package-smoke', version: '1' })
 const bridge = path.join(dir, 'bridge.json')
@@ -47,6 +53,7 @@ try {
   assert.ok(tools.tools.some((x) => x.name === 'service_logs'))
   await delay(1100)
   assert.equal(runtime.exitCode, null)
+  if (previous) assert.equal(fs.readFileSync(profile, 'utf8'), previous, 'Upgrade rewrote the user profile')
   console.log('Packaged desktop launch and bundled MCP connection passed.')
 } finally {
   await client.close().catch(() => {})

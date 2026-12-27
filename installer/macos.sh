@@ -4,13 +4,15 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 machine="$(uname -m)"
 case "$machine" in
-  arm64) electron_arch=arm64; name=Apple-Silicon ;;
-  x86_64) electron_arch=x64; name=Intel ;;
+  arm64) arch=arm64; name=Apple-Silicon ;;
+  x86_64) arch=x64; name=Intel ;;
   *) echo "Unsupported macOS architecture"; exit 1 ;;
 esac
-app="${DEVHARBOR_OUT:-release}/DevHarbor-darwin-$electron_arch/DevHarbor.app"
+app="${DEVHARBOR_OUT:-release}/DevHarbor-darwin-$arch/DevHarbor.app"
 file="DevHarbor-macOS-$name"
 mkdir -p build/artifacts
+plutil -lint "$app/Contents/Info.plist"
+test ! -d "$app/Contents/Frameworks"
 codesign --force --deep --sign - "$app"
 codesign --verify --deep --strict --verbose=2 "$app"
 lipo "$app/Contents/MacOS/DevHarbor" -verify_arch "$machine"

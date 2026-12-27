@@ -29,6 +29,13 @@ def check(condition, message):
 def verify(volume, arch):
     app = volume / "DevHarbor.app"
     check(app.is_dir() and not app.is_symlink(), "Missing application")
+    total = sum(path.stat().st_size for path in app.rglob("*") if path.is_file())
+    check(total <= 25_000_000 and not (app / "Contents/Frameworks").exists(),
+          "Unexpected browser framework or app size")
+    print(f"Installed {arch} bytes: {total}", flush=True)
+    if "GITHUB_STEP_SUMMARY" in os.environ:
+        with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+            print(f"Installed {arch} bytes {total}", file=summary)
     check(os.readlink(volume / "Applications") == "/Applications", "Invalid Applications link")
     check((volume / ".VolumeIcon.icns").read_bytes() == Path("dist/icon.icns").read_bytes(),
           "Missing volume icon")

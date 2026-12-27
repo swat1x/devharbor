@@ -1,11 +1,6 @@
-import { app } from 'electron'
-import fs from 'node:fs'
-import path from 'node:path'
-import { setTimeout as wait } from 'node:timers/promises'
-
 // In-memory demo data for documentation. Never executes project commands.
-export function previewEngine() {
-  const en = process.env.DEVHARBOR_LANGUAGE?.startsWith('en')
+export function previewEngine(language) {
+  const en = language === 'en'
   const root = 'C:\\Projects\\marketplace'
   const services = [
     {
@@ -119,45 +114,4 @@ export function previewEngine() {
       })
     },
   }
-}
-
-export async function capture(win, engine, tray) {
-  const dest = path.resolve('docs/images', process.env.DEVHARBOR_LANGUAGE?.startsWith('en') ? '' : 'ru')
-  fs.mkdirSync(dest, { recursive: true })
-  const js = (code) => win.webContents.executeJavaScript(code)
-  const click = (selector) => js('document.querySelector(' + JSON.stringify(selector) + ').click()')
-  const shot = async (name) => {
-    await wait(1150)
-    await js('document.activeElement?.blur()')
-    await wait(200)
-    fs.writeFileSync(path.join(dest, name + '.png'), (await win.webContents.capturePage()).toPNG())
-  }
-  await js('document.fonts.ready.then(()=>true)')
-  await shot('overview')
-  await click('[data-act=tabMenu]')
-  await shot('tabs')
-  await js("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))")
-  await click('[data-act=mcp]')
-  await shot('mcp')
-  await click('[data-act=cancel]')
-  await click('[data-act=repository]')
-  await shot('git')
-  await click('[data-act=cancel]')
-  await click('[data-act=newService]')
-  await shot('presets')
-  await click('[data-act=cancel]')
-  engine.failure()
-  await click('[data-act=refresh]')
-  await wait(300)
-  await click('[data-name=orders-api] [data-act=detail]')
-  await shot('health')
-  await click('[data-act=editService]')
-  await shot('service')
-  await tray.refresh(true)
-  const panel = await tray.createPanel()
-  await wait(450)
-  await panel.webContents.executeJavaScript("document.querySelector('[data-toggle]').click()")
-  await wait(800)
-  fs.writeFileSync(path.join(dest, 'tray.png'), (await panel.webContents.capturePage()).toPNG())
-  app.exit(0)
 }

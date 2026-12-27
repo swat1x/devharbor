@@ -1,37 +1,82 @@
-import { packager } from '@electron/packager'
 import fs from 'node:fs'
 import path from 'node:path'
+import { execFileSync } from 'node:child_process'
+import { nativeNotices } from './installer/notices.mjs'
+
 const pkg = JSON.parse(fs.readFileSync('package.json'))
-fs.mkdirSync('build', { recursive: true })
-const dir = fs.mkdtempSync('build/package-')
-for (const file of ['main.mjs', 'tray.mjs', 'tray.cjs', 'preload.cjs', 'core', 'dist'])
-  fs.cpSync(file, path.join(dir, file), { recursive: true })
-fs.writeFileSync(
-  dir + '/package.json',
-  JSON.stringify({
-    name: pkg.name,
-    productName: pkg.productName,
-    version: pkg.version,
-    main: pkg.main,
-    type: pkg.type,
-  }),
+const win = process.platform === 'win32'
+if (!win && process.platform !== 'darwin') throw Error('Package on Windows or macOS.')
+const cargo = ['--locked', '--manifest-path', 'native/Cargo.toml']
+execFileSync('cargo', ['build', '--release', ...cargo], { stdio: 'inherit' })
+const binary = path.resolve(
+  process.env.CARGO_TARGET_DIR || 'native/target',
+  'release',
+  win ? 'devharbor.exe' : 'devharbor',
 )
-const platform = process.env.BUILD_PLATFORM || process.platform
-const arch = process.env.BUILD_ARCH || process.arch
-const version = JSON.parse(fs.readFileSync('node_modules/electron/package.json')).version
-const result = await packager({
-  dir,
-  name: 'DevHarbor',
-  appBundleId: 'dev.devharbor.desktop',
-  out: process.env.DEVHARBOR_OUT || 'release',
-  platform,
-  arch,
-  electronVersion: version,
-  overwrite: true,
-  prune: false,
-  asar: false,
-  icon: path.resolve('dist/icon.' + (platform === 'darwin' ? 'icns' : 'ico')),
-})
-if (!result.length) throw Error('Missing output for ' + platform + ' ' + arch)
-fs.rmSync(dir, { recursive: true, force: true })
-console.log(result)
+const out = path.resolve(process.env.DEVHARBOR_OUT || 'release')
+fs.mkdirSync(out, { recursive: true })
+const name = 'DevHarbor-' + process.platform + '-' + process.arch
+const dest = path.join(out, name)
+// Assemble into a fresh staging directory so no old browser files or build
+// products are swept into a portable archive by a recursive wildcard.
+const staging = fs.mkdtempSync(path.join(out, '.package-'))
+const contents = win ? staging : path.join(staging, 'DevHarbor.app/Contents')
+const resources = path.join(contents, win ? 'resources' : 'Resources')
+const app = path.join(resources, 'app')
+const dist = path.join(app, 'dist')
+fs.mkdirSync(dist, { recursive: true })
+const exe = win ? path.join(staging, 'DevHarbor.exe') : path.join(contents, 'MacOS/DevHarbor')
+fs.mkdirSync(path.dirname(exe), { recursive: true })
+fs.copyFileSync(binary, exe)
+if (!win) {
+  fs.chmodSync(exe, 0o755)
+  fs.copyFileSync('dist/icon.icns', path.join(resources, 'DevHarbor.icns'))
+  fs.writeFileSync(
+    path.join(contents, 'Info.plist'),
+    `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>CFBundleExecutable</key><string>DevHarbor</string>
+  <key>CFBundleName</key><string>DevHarbor</string>
+  <key>CFBundleDisplayName</key><string>DevHarbor</string>
+  <key>CFBundleIdentifier</key><string>dev.devharbor.desktop</string>
+  <key>CFBundleIconFile</key><string>DevHarbor.icns</string>
+  <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>${pkg.version}</string>
+  <key>CFBundleVersion</key><string>${pkg.version}</string>
+  <key>CFBundleDevelopmentRegion</key><string>en</string>
+  <key>CFBundleLocalizations</key><array><string>en</string><string>ru</string></array>
+  <key>LSMinimumSystemVersion</key><string>13.3</string>
+  <key>NSHighResolutionCapable</key><true/>
+  <key>NSPrincipalClass</key><string>NSApplication</string>
+</dict></plist>\n`,
+  )
+}
+const { version, productName } = pkg
+fs.writeFileSync(path.join(app, 'package.json'), JSON.stringify({ name: pkg.name, version, productName }))
+for (const file of ['mcp.cjs', 'connect.cjs', 'THIRD_PARTY.txt', 'manrope-LICENSE', 'jetbrains-mono-LICENSE'])
+  fs.copyFileSync(path.join('dist', file), path.join(dist, file))
+fs.cpSync('skills/devharbor', path.join(dist, 'skills/devharbor'), { recursive: true })
+fs.writeFileSync(path.join(dist, 'NATIVE_NOTICES.txt'), nativeNotices(cargo))
+const files = fs.readdirSync(staging, { recursive: true, withFileTypes: true }).filter((x) => x.isFile())
+const size = files.reduce((sum, f) => sum + fs.statSync(path.join(f.parentPath, f.name)).size, 0)
+console.log(
+  name,
+  version,
+  files.length + ' files',
+  size + ' bytes / ' + (size / 1e6).toFixed(2) + ' MB unpacked',
+)
+if (size > 25_000_000) throw Error('Unexpected package growth, inspect staged files before release')
+if (fs.existsSync(dest)) {
+  const previous = path.join(dest, win ? 'DevHarbor.exe' : 'DevHarbor.app/Contents/MacOS/DevHarbor')
+  if (
+    fs.lstatSync(dest).isSymbolicLink() ||
+    !fs.existsSync(previous) ||
+    fs.realpathSync(dest) !== path.join(fs.realpathSync(out), name)
+  )
+    throw Error('Unexpected output directory')
+  // Only release output generated by this build tool is replaced.
+  fs.rmSync(dest, { recursive: true, force: true })
+}
+fs.renameSync(staging, dest)

@@ -1,6 +1,7 @@
 import { build } from 'esbuild'
 import { Resvg } from '@resvg/resvg-js'
 import fs from 'node:fs'
+import path from 'node:path'
 fs.mkdirSync('dist', { recursive: true })
 fs.cpSync('skills/devharbor', 'dist/skills/devharbor', { recursive: true })
 const png = new Resvg(fs.readFileSync('ui/logo.svg'), { fitTo: { mode: 'width', value: 256 } })
@@ -67,21 +68,37 @@ const builds = await Promise.all([
     minify: true,
     outdir: 'dist',
     loader: { '.woff2': 'file' },
-    target: 'chrome130',
+    target: ['chrome110', 'safari16.4'],
+    metafile: true,
   }),
   build({
-    entryPoints: ['mcp.mjs'],
+    entryPoints: ['mcp.mjs', 'agent/connect.mjs'],
     bundle: true,
     minify: true,
     metafile: true,
-    outfile: 'dist/mcp.cjs',
+    outdir: 'dist',
+    entryNames: '[name]',
+    outExtension: { '.js': '.cjs' },
     platform: 'node',
     target: 'node22',
     format: 'cjs',
   }),
 ])
+// Embed only WebView assets. Keep the optional stdio client and skill outside
+// the WebView, available at their previous on-disk paths.
+const web = 'build/web'
+fs.rmSync(web, { recursive: true, force: true })
+fs.mkdirSync(web, { recursive: true })
+for (const name of [
+  'dist/index.html',
+  'dist/tray.html',
+  'dist/logo.svg',
+  ...Object.keys(builds[0].metafile.outputs),
+]) {
+  fs.copyFileSync(name, path.join(web, path.basename(name)))
+}
 const sources = new Set(['lucide', 'simple-icons'])
-for (const name of Object.keys(builds[1].metafile.inputs)) {
+for (const name of builds.flatMap((b) => Object.keys(b.metafile.inputs))) {
   const part = name.match(/^node_modules\/((?:@[^/]+\/)?[^/]+)/)
   if (part) sources.add(part[1])
 }

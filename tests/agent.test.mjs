@@ -4,7 +4,6 @@ import fs from 'node:fs'
 import path from 'node:path'
 import os from 'node:os'
 import { suggestProject } from '../agent/discover.mjs'
-import { logExcerpt } from '../core/logs.mjs'
 import { installSkill, syncAdapter } from '../core/clients.mjs'
 
 const folder = (t) => {
@@ -55,15 +54,6 @@ test('Static discovery finds four Compose services and package scripts without e
   assert.match(notes.join(' '), /backup/)
   assert.doesNotMatch(JSON.stringify(project), /hidden-value/)
   assert.equal(fs.existsSync(path.join(root, 'ran')), false)
-})
-test('MCP log excerpts have line and character limits and mask values and common secrets', () => {
-  const raw =
-    'obsolete\nhttps://person:hunter2@localhost/\nAUTHORIZATION: Bearer token123\n{"password": "top-secret"}\nPrivate: xYz-123\n'
-  const result = logExcerpt(raw, 4, { services: [{ env: { AUTH: 'xYz-123' } }] })
-  assert.ok(result.truncated)
-  assert.doesNotMatch(result.text, /obsolete|person|hunter2|token123|top-secret|xYz-123/)
-  assert.match(result.text, /localhost/)
-  assert.equal(logExcerpt('m'.repeat(25000), 10, { services: [] }).text.length, 24000)
 })
 test('Client setup only writes its own skill and uses a stable adapter path', (t) => {
   const home = folder(t)

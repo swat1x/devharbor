@@ -46,7 +46,11 @@ On a Mac with an M-series chip, including M2, choose Apple silicon. Open the DMG
 
 The Windows build has no publisher certificate. The Mac builds use ad hoc signatures without Apple notarization. Your OS may display a warning or block the application. Check the [SHA-256 manifest](https://github.com/swat1x/devharbor/releases/latest/download/SHA256SUMS.txt) for your download.
 
-The interface uses Russian for Russian system languages and English otherwise. Override it in **Settings → Interface language**. The packaged app includes its desktop runtime. Install the tools your projects use, such as Docker with Compose v2, Git, a JDK, Python or a Node.js package manager.
+**Updating from 1.0.x** — Quit DevHarbor from the tray first. Run the new installer in the same folder on Windows. It removes unchanged files from the original browser bundle and keeps your projects and settings. For portable builds, extract into a fresh folder. On Mac, replace DevHarbor in Applications.
+
+The desktop app uses Rust and Tauri with [Microsoft Edge WebView2](https://developer.microsoft.com/microsoft-edge/webview2/#download) on Windows or the system WebKit on macOS 13.3+. If the Windows installer reports a missing runtime, install WebView2 Evergreen and retry. The console runs without Node.js. The optional MCP adapter, JavaScript hooks and JavaScript services still use Node.js.
+
+The interface uses Russian for Russian system languages and English otherwise. Override it in **Settings → Interface language**. Install the tools your projects use, such as Docker with Compose v2, Git, a JDK, Python or a Node.js package manager.
 
 ## Quick start
 
@@ -169,7 +173,7 @@ Connected clients can see paths, descriptions and commands. Keep secrets out of 
 
 ## Local data and development
 
-For a source build, install **Node.js 22.12+** and npm. From the repository root, run
+For a source build, install **Node.js 22.12+**, npm, stable Rust and the [Tauri build prerequisites](https://v2.tauri.app/start/prerequisites/) for your platform. From the repository root, run
 
 ```sh
 npm ci
@@ -183,13 +187,13 @@ Use foreground commands. DevHarbor checks PID and creation time before stopping 
 | Command | Purpose |
 | --- | --- |
 | `npm test` | Build and test validation, managed processes, external ports and MCP |
-| `npm run test:ui` | Exercise project import, service presets and editing in an isolated Electron window |
+| `npm run test:ui` | Exercise import, editing, service management, tray, tabs and MCP review in a native WebView with a disposable profile |
 | `npm run screenshots` | Recapture the app screenshots using isolated fixtures |
 | `npm run package` | Build the desktop application under `release/` |
 
 Set `DEVHARBOR_DOCKER=1` before `npm test` for the optional Docker integration test. It uses `alpine:3.22` and `nginx:stable-alpine` and cleans up its own containers.
 
-See the [UI](ui), [service engine](core/engine.mjs), [MCP adapter](mcp.mjs) and [Electron entry point](main.mjs).
+See the [UI](ui), [service engine](native/src/engine.rs), [MCP adapter](mcp.mjs) and [desktop host](native/src/desktop.rs).
 
 [GitHub Actions](.github/workflows/release.yml) checks Windows, both Mac architectures and Docker on Linux. A matching version tag such as `v1.0.0` publishes the verified installers, archives and checksums. See [release instructions](docs/RELEASING.md).
 

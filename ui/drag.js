@@ -60,7 +60,12 @@ export function wireDrag({ start, finish, error }) {
     if (!d.ghost) {
       if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 6) return
       if (!d.source.isConnected) return end()
-      d.source.setPointerCapture?.(d.id)
+      // This remains usable on WebKit if focus changed before capture.
+      try {
+        d.source.setPointerCapture?.(d.id)
+      } catch (error) {
+        if (error.name !== 'NotFoundError') throw error
+      }
       document.documentElement.classList.add('dragging')
       d.source.classList.add('dragSource')
       d.ghost = document.createElement('div')

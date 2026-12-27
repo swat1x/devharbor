@@ -1,55 +1,23 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import path from 'node:path'
 import { groupsOf, editTabs, normalizeGroups } from '../core/groups.mjs'
-import { Engine } from '../core/engine.mjs'
 import { combinedTone, serviceTone, summarize } from '../core/summary.mjs'
 
-test('Existing projects acquire ordered tabs, including explicit empty ones, without deleting services', async (t) => {
-  const dir = mkdtempSync(path.join(tmpdir(), 'harbor-tabs-'))
-  t.after(() => rmSync(dir, { recursive: true, force: true }))
-  const engine = new Engine(dir)
-  const id = await engine.save({
-    name: 'Test',
-    root: dir,
-    services: ['Api', 'Web', 'Web'].map((group, i) => ({
-      type: 'process',
-      name: 's' + i,
-      command: 'echo ' + i,
-      group,
-    })),
-  })
-  const original = engine.project(id)
-  const op = (type, tab, target, names) => engine.tabs(id, { type, tab, target, names })
-  assert.deepEqual(groupsOf(original), ['Api', 'Web'])
-  op('create', 'Jobs')
-  op('order', 'Jobs', 0)
-  op('rename', 'Web', 'UI')
-  assert.throws(() => op('create', 'uI'))
-  assert.throws(() => op('rename', 'Api', 'Все'))
-  assert.throws(() => op('delete', 'UI', 'UI'))
-  assert.throws(() => op('move', null, 'Jobs', ['missing']))
-  assert.deepEqual(engine.project(id).groups, ['Jobs', 'Api', 'UI'])
-  op('members', 'Jobs', null, ['s2', 's0'])
-  op('members', 'Jobs', null, ['s0'])
-  op('delete', 'UI', 'Api')
+test('Tab memberships keep launch order in the renderer', () => {
+  const p = normalizeGroups({ services: ['Api', 'Web', 'Web'].map((group, i) => ({ name: 's' + i, group })) })
+  assert.deepEqual(groupsOf(p), ['Api', 'Web'])
+  const next = editTabs(p, { type: 'create', tab: 'Jobs', names: ['s0', 's2'] })
   assert.deepEqual(
-    engine.project(id).services.map((s) => s.group),
-    ['Jobs', 'Api', ''],
-  )
-  op('move', null, 'Api', ['s0'])
-  await engine.save({ ...engine.project(id), groups: undefined, name: 'Updated' }, id)
-  const restored = new Engine(dir).project(id)
-  assert.deepEqual(restored.groups, ['Jobs', 'Api'])
-  assert.deepEqual(
-    restored.services.map((s) => s.group),
-    ['Api', 'Api', ''],
+    next.services.map((s) => s.name),
+    ['s0', 's1', 's2'],
   )
   assert.deepEqual(
-    restored.services.map(({ group, ...s }) => s),
-    original.services.map(({ group, ...s }) => s),
+    next.services.map((s) => s.group),
+    ['Jobs', 'Web', 'Jobs'],
+  )
+  assert.deepEqual(
+    p.services.map((s) => s.group),
+    ['Api', 'Web', 'Web'],
   )
 })
 test('Legacy tab names differing only in case are merged and reserved service views protected', () => {

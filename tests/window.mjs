@@ -1,12 +1,11 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { app, dialog } from 'electron'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import { setTimeout as wait } from 'node:timers/promises'
 import assert from 'node:assert/strict'
-export default async function test(window, dir, tray) {
-  const js = (code) => window.webContents.executeJavaScript(code)
+export default async function test(host, dir) {
+  const js = (code) => host.evaluate(code)
   const api = (method, ...args) => js('window.stack.call(...' + JSON.stringify([method, ...args]) + ')')
   const find = (selector) => 'document.querySelector(' + JSON.stringify(selector) + ')'
   const click = (selector) => js(find(selector) + '.click()')
@@ -27,9 +26,7 @@ export default async function test(window, dir, tray) {
     }
     throw Error('Timed out: ' + selector + ' / ' + (await js('document.body.innerText.slice(-650)')))
   }
-  const choose = dialog.showOpenDialog
-  dialog.showOpenDialog = async () => ({ filePaths: [path.resolve('examples/health-lab')] })
-  try {
+  {
     await until('[data-act=add]')
     await act('add')
     await act('local')
@@ -41,20 +38,20 @@ export default async function test(window, dir, tray) {
     const example = (await api('init')).projects[0]
     assert.equal(example.services[0].health, '/health')
     await api('save', null, example.id, true)
-  } finally {
-    dialog.showOpenDialog = choose
   }
   const root = path.join(dir, 'sample')
   fs.mkdirSync(root)
   fs.writeFileSync(path.join(root, 'main.py'), 'print(1)')
   fs.writeFileSync(
     path.join(root, 'sample.cjs'),
-    'console.log("hello from electron");setInterval(()=>{},1000)',
+    'console.log("hello from DevHarbor");setInterval(()=>{},1000)',
   )
   const key = await api('save', {
     root,
     name: 'Sample',
-    services: [{ name: 'sample', type: 'process', command: 'node sample.cjs' }],
+    services: [
+      { name: 'sample', type: 'process', command: 'node sample.cjs', env: { DEMO_SECRET: 'keep-masked' } },
+    ],
   })
   await until('[data-act=add]')
   await act('settings')
@@ -71,7 +68,8 @@ export default async function test(window, dir, tray) {
   assert.match(await value('command'), /8101/)
   await click('summary')
   await act('addEnv')
-  await js("document.querySelector('.envKey').value='PORT';document.querySelector('.envValue').value='8101'")
+  await js("document.querySelector('.envKey').value='PORT'")
+  await js("document.querySelector('.envValue').value='8101'")
   await click('button[type=submit]')
   await until('.row[data-name=fastapi]')
   await until('dialog:not([open])')
@@ -146,13 +144,34 @@ export default async function test(window, dir, tray) {
         find(target) +
         ')]})()',
     )
-    const send = (type, at, extra) => window.webContents.sendInputEvent({ type, ...at, ...extra })
-    send('mouseMove', point[0])
-    send('mouseDown', point[0], { button: 'left', clickCount: 1 })
+    const send = (type, at, buttons) =>
+      js(
+        'document.elementFromPoint(' +
+          at.x +
+          ',' +
+          at.y +
+          ').dispatchEvent(new PointerEvent(' +
+          JSON.stringify(type) +
+          ',' +
+          JSON.stringify({
+            clientX: at.x,
+            clientY: at.y,
+            pointerId: 1,
+            pointerType: 'mouse',
+            isPrimary: true,
+            button: 0,
+            buttons,
+            bubbles: true,
+            cancelable: true,
+          }) +
+          '))',
+      )
+    await send('pointermove', point[0], 0)
+    await send('pointerdown', point[0], 1)
     await wait(55)
-    send('mouseMove', point[1], { modifiers: ['leftButtonDown'], button: 'left' })
+    await send('pointermove', point[1], 1)
     await until('.dragGhost.ready')
-    send('mouseUp', point[1], { button: 'left', clickCount: 1 })
+    await send('pointerup', point[1], 0)
     await wait(180)
     assert.equal(await js("!!document.querySelector('dialog[open],.dragGhost')"), false)
   }
@@ -243,6 +262,30 @@ export default async function test(window, dir, tray) {
     const added = JSON.parse(created.content[0].text).id
     assert.equal((await api('init')).projects.find((x) => x.id === added).services.length, 4)
     await api('save', null, added, true)
+    const listed = await request('list_projects', {})
+    assert.doesNotMatch(listed.content[0].text, /keep-masked/)
+    assert.match(listed.content[0].text, /\*\*\*/)
+    const suggestion = await request('discover_project', { root: path.resolve('examples/health-lab') })
+    assert.equal(JSON.parse(suggestion.content[0].text).project.services[0].health, '/health')
+    const folder = path.join(dir, 'runtime', key)
+    fs.mkdirSync(folder, { recursive: true })
+    fs.writeFileSync(
+      path.join(folder, 'sample.log'),
+      'omitted\nTest value keep-masked\nAuthorization: Bearer abc.d.123\n',
+    )
+    const logRequest = () => request('service_logs', { projectId: key, name: 'sample', lines: 2 })
+    const logs = logRequest()
+    await until('dialog[open] .modfoot')
+    await click('button[type=submit]')
+    const excerpt = await logs
+    assert.ok(!excerpt.isError, excerpt.content[0].text)
+    assert.match(excerpt.content[0].text, /Test value/)
+    assert.doesNotMatch(excerpt.content[0].text, /omitted|keep-masked|abc.d.123/)
+    const refusal = logRequest()
+    await until('dialog[open] .modfoot')
+    await act('cancel')
+    assert.match((await refusal).content[0].text, /MCP_DECLINED/)
+    assert.match((await request('project_status', { projectId: key })).content[0].text, /stopped/)
     console.log(
       'MCP queue OK: retained open draft, reviewed four Compose entries, declined only second request',
     )
@@ -254,18 +297,18 @@ export default async function test(window, dir, tray) {
   try {
     await api('action', key, 'start', ['sample'])
     await wait(450)
-    assert.match(await api('logs', key, 'sample'), /hello from electron/)
+    assert.match(await api('logs', key, 'sample'), /hello from DevHarbor/)
   } finally {
     await api('action', key, 'stop', ['sample'])
   }
-  assert.ok(tray)
+  assert.ok((await api('init')).trayAvailable)
   assert.equal((await api('init')).closeToTray, true)
   await api('quit')
-  assert.equal(window.isDestroyed(), false)
-  assert.equal(window.isVisible(), false)
-  await tray.refresh(true)
-  const panel = await tray.createPanel()
-  const check = (code) => panel.webContents.executeJavaScript(code)
+  assert.equal(await host.call('visible'), false)
+  const panel = host.loaded('tray')
+  await host.call('panel')
+  await panel
+  const check = (code) => host.evaluate(code, 'tray')
   for (let i = 0; i < 60 && !(await check("!!document.querySelector('[data-toggle]')")); i++) await wait(60)
   assert.equal(await check("document.querySelectorAll('article').length"), 1)
   await check("document.querySelector('[data-toggle]').click()")
@@ -275,7 +318,7 @@ export default async function test(window, dir, tray) {
   console.log('Tray OK: close hides the window, summary and service details are accessible')
   await act('settings')
   await set('language', 'en')
-  const loaded = new Promise((resolve) => window.webContents.once('did-finish-load', resolve))
+  const loaded = host.loaded()
   await click('button[type=submit]')
   await loaded
   await until('.row')
@@ -291,7 +334,5 @@ export default async function test(window, dir, tray) {
   assert.equal(await js("document.querySelector('h1').innerText"), 'My Project')
   assert.equal(await js("/[А-Яа-яё]/.test(document.querySelector('.tools').innerText)"), false)
   console.log('Language OK: Russian system preference, English override and untouched project names')
-  tray.destroy()
   console.log('UI OK: templates, environment, ordering, rename, edit, MCP, launch and logs')
-  app.exit(0)
 }

@@ -1,3 +1,4 @@
+import './host.js'
 import { t as tr } from '../core/lang.mjs'
 import '@fontsource-variable/manrope'
 import '@fontsource-variable/jetbrains-mono'

@@ -1,15 +1,15 @@
 {
   "name": "devharbor",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "Local development console for Compose, Spring Boot and processes",
-  "main": "main.mjs",
   "scripts": {
-    "test": "npm run build && node --test tests/*.test.mjs",
+    "test": "npm run build && node --test tests/*.test.mjs && npm run test:core",
     "build": "node build.mjs",
-    "start": "npm run build && electron .",
+    "start": "npm run build && cargo run --locked --manifest-path native/Cargo.toml",
     "package": "npm run build && node package.mjs",
     "screenshots": "npm run build && node tests/screenshots.mjs",
-    "test:ui": "npm run build && node tests/screenshots.mjs --ui"
+    "test:ui": "npm run build && cargo build --locked --manifest-path native/Cargo.toml --features ui-test && node tests/native-ui.mjs",
+    "test:core": "cargo test --locked --manifest-path native/Cargo.toml --no-default-features"
   },
   "repository": {
     "type": "git",
@@ -20,7 +20,7 @@
     "url": "https://github.com/swat1x/devharbor/issues"
   },
   "keywords": [
-    "electron",
+    "tauri",
     "docker-compose",
     "microservices",
     "local-development",
@@ -30,13 +30,13 @@
   "license": "ISC",
   "type": "module",
   "devDependencies": {
-    "@electron/packager": "^20.3.1",
     "@fontsource-variable/jetbrains-mono": "^6.0.0",
     "@fontsource-variable/manrope": "^6.0.0",
     "@resvg/resvg-js": "^2.6.2",
-    "electron": "^42.11.18",
+    "@tauri-apps/api": "^2.13.0",
     "esbuild": "^0.28.2",
     "lucide": "^1.96.0",
+    "playwright-core": "^1.66.1",
     "prettier": "^3.10.3",
     "simple-icons": "^16.41.0",
     "yaml": "2.9.1"
