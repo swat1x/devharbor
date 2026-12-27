@@ -1,3 +1,4 @@
+import { t as tr } from '../core/lang.mjs'
 import { templates, commandFor, fromPreset, npmPresets, pyPresets } from './presets.js'
 import '@fontsource-variable/manrope'
 import '@fontsource-variable/jetbrains-mono'
@@ -67,6 +68,7 @@ import {
   ShieldCheck,
 } from 'lucide'
 import {
+  siClaude,
   siNuxt,
   siDocker,
   siPostgresql,
@@ -106,13 +108,15 @@ let config,
   logText = '',
   timer,
   toastTimer,
+  sleeping = false,
   working = false,
   version = 0,
   logVersion = 0,
   selected = '',
   formDone,
   confirmPending
-const fmt = (t) => new Date(t).toLocaleTimeString('ru-RU')
+const fmt = (timestamp) =>
+  new Date(timestamp).toLocaleTimeString(document.documentElement.lang, { hour12: false })
 function toast(text, fail = false) {
   const el = $('#toast')
   el.hidden = false
@@ -139,49 +143,50 @@ function frame() {
   $('#bar').innerHTML =
     `<div class="brand ${config.mac ? 'mac' : ''}"><img width="29" src="logo.svg">DevHarbor</div>
  <div class="push"></div>
- ${docker ? `<div class="engine" title="Статус Docker по запросам проекта">${icon(siDocker, 21)} Docker <i class="dot ${issue ? 'red' : !report ? 'grey' : ''}"></i></div><i class="sep"></i>` : ''}
- <span class="sync">${report ? 'Обновлено в ' + fmt(report.time) : 'DevHarbor / 1.0'}</span>
- ${btn('refresh', RefreshCw, '', 'refresh', 'Обновить (Ctrl+R)')}
- ${config.mac ? '' : `<div class="window">${btn('min', Minus, '', '', 'Свернуть')}${btn('max', Square, '', '', 'Развернуть')}${btn('quit', X, '', '', 'Закрыть')}</div>`}`
-  $('aside').innerHTML = `<div class="side-head">Проекты ${btn('add', Plus, '', '', 'Добавить проект')}</div>
+ ${docker ? `<div class="engine" title="${tr('Статус Docker по запросам проекта')}">${icon(siDocker, 21)} Docker <i class="dot ${issue ? 'red' : !report ? 'grey' : ''}"></i></div><i class="sep"></i>` : ''}
+ <span class="sync">${report ? `${tr('Обновлено в')} ` + fmt(report.time) : 'DevHarbor / 1.0'}</span>
+ ${btn('refresh', RefreshCw, '', 'refresh', tr('Обновить (Ctrl+R)'))}
+ ${config.mac ? '' : `<div class="window">${btn('min', Minus, '', '', tr('Свернуть'))}${btn('max', Square, '', '', tr('Развернуть'))}${btn('quit', X, '', '', config.trayAvailable && config.closeToTray ? tr('Свернуть в трей') : tr('Закрыть'))}</div>`}`
+  $('aside').innerHTML =
+    `<div class="side-head">${tr('Проекты')} ${btn('add', Plus, '', '', tr('Добавить проект'))}</div>
  <div class="projects">${config.projects.map((x) => `<button class="project ${p === x ? 'current' : ''}" data-act="project" data-key="${x.id}">${icon(Box, 19)}<span>${esc(x.name)}</span></button>`).join('')}</div>
- ${btn('add', FolderPlus, 'Добавить проект', 'newproject')}
+ ${btn('add', FolderPlus, tr('Добавить проект'), 'newproject')}
  ${
    p
      ? `<div class="divider"></div>
  <nav>${[
-   ['services', Layers, 'Сервисы'],
-   ['journal', SquareTerminal, 'Логи'],
-   ['edit', SlidersHorizontal, 'Настройки проекта'],
+   ['services', Layers, tr('Сервисы')],
+   ['journal', SquareTerminal, tr('Логи')],
+   ['edit', SlidersHorizontal, tr('Настройки проекта')],
  ]
    .map(([key, i, label]) => btn(key, i, label, key === page ? 'active' : ''))
    .join('')}</nav>`
      : ''
  }
  <div class="art">${wave()}</div>
- <div class="bottom">${btn('mcp', siModelcontextprotocol, `MCP-сервер <i class="dot ${config.mcp ? '' : 'grey'}"></i>`, '', 'Настройка MCP')}
- ${btn('settings', Settings, 'Настройки')}</div>`
+ <div class="bottom">${btn('mcp', siModelcontextprotocol, `${tr('MCP-сервер')} <i class="dot ${config.mcp ? '' : 'grey'}"></i>`, '', tr('Настройка MCP'))}
+ ${btn('settings', Settings, tr('Настройки'))}</div>`
 }
 function layout() {
   frame()
   const main = $('main')
   if (!p) {
-    main.innerHTML = `<div class="welcome"><img src="logo.svg" width="72"><h1>Первый проект</h1><p>Откройте локальную папку или клонируйте публичный Git-репозиторий.</p>${btn('add', Plus, 'Добавить проект', 'primary')}</div>`
+    main.innerHTML = `<div class="welcome"><img src="logo.svg" width="72"><h1>${tr('Первый проект')}</h1><p>${tr('Откройте локальную папку или клонируйте публичный Git-репозиторий.')}</p>${btn('add', Plus, tr('Добавить проект'), 'primary')}</div>`
     return
   }
   const journal = page === 'journal'
-  main.innerHTML = `<div class="hero"><div class="heading"><div class="line headingName"><h1 title="Двойной щелчок для переименования">${esc(p.name)}</h1>${btn('projectMenu', Ellipsis, '', '', 'Действия проекта')}</div>
+  main.innerHTML = `<div class="hero"><div class="heading"><div class="line headingName"><h1 title="${tr('Двойной щелчок для переименования')}">${esc(p.name)}</h1>${btn('projectMenu', Ellipsis, '', '', tr('Действия проекта'))}</div>
  <div class="meta"><span id="branch"></span><button data-act="folder" title="${esc(p.root)}">${icon(Folder, 15)}<span>${esc(p.root)}</span></button></div></div>
- <div class="actions">${btn('startGroup', Play, 'Запустить все', 'primary')}${btn('stopGroup', Square, 'Остановить все', 'outline')}</div></div>
+ <div class="actions">${btn('startGroup', Play, tr('Запустить все'), 'primary')}${btn('stopGroup', Square, tr('Остановить все'), 'outline')}</div></div>
  <div id="warning"></div>
  ${
    journal
      ? ''
-     : `<div class="tools"><div id="tabs" role="tablist" aria-label="Вкладки сервисов"></div>
- <div class="tabActions">${btn('createTab', Plus, 'Вкладка', 'addTab', 'Создать вкладку')}${btn('manageTabs', SlidersHorizontal, '', '', 'Управление вкладками')}</div><div class="push"></div>
- <div class="find">${btn('find', Search, '', '', 'Поиск сервиса (Ctrl+K)')}<input type="search" placeholder="Поиск" value="${esc(query)}" hidden></div>
- ${btn('newService', Plus, 'Сервис', 'outline', 'Добавить сервис')}</div>
- <section class="table glass"><div class="grid thead"><div>Сервис</div><div class="tabColumn">Вкладка</div><div>Статус</div><div>Health check</div><div>Порт</div><div>Аптайм</div><div></div></div><div id="rows"></div></section>`
+     : `<div class="tools"><div id="tabs" role="tablist" aria-label="${tr('Вкладки сервисов')}"></div>
+ <div class="tabActions">${btn('createTab', Plus, tr('Вкладка'), 'addTab', tr('Создать вкладку'))}${btn('manageTabs', SlidersHorizontal, '', '', tr('Управление вкладками'))}</div><div class="push"></div>
+ <div class="find">${btn('find', Search, '', '', tr('Поиск сервиса (Ctrl+K)'))}<input type="search" placeholder="${tr('Поиск')}" value="${esc(query)}" hidden></div>
+ ${btn('newService', Plus, tr('Сервис'), 'outline', tr('Добавить сервис'))}</div>
+ <section class="table glass"><div class="grid thead"><div>${tr('Сервис')}</div><div class="tabColumn">${tr('Вкладка')}</div><div>${tr('Статус')}</div><div>${tr('Готовность')}</div><div>${tr('Порт')}</div><div>${tr('Аптайм')}</div><div></div></div><div id="rows"></div></section>`
  }
  <section class="console glass ${journal ? 'journal' : ''}"><div id="logbar"></div><div id="output"></div></section>
  <footer></footer>`
@@ -220,12 +225,12 @@ function tech(s) {
 function uptime(t) {
   const mins = Math.max(0, Math.floor((Date.now() - t) / 60000))
   return mins >= 1440
-    ? Math.floor(mins / 1440) + ' д ' + Math.floor((mins % 1440) / 60) + ' ч'
+    ? Math.floor(mins / 1440) + ` ${tr('д')} ` + Math.floor((mins % 1440) / 60) + ` ${tr('ч')}`
     : mins >= 60
-      ? Math.floor(mins / 60) + ' ч ' + (mins % 60) + ' м'
+      ? Math.floor(mins / 60) + ` ${tr('ч')} ` + (mins % 60) + ` ${tr('м')}`
       : mins
-        ? mins + ' мин'
-        : '< 1 мин'
+        ? mins + ` ${tr('мин')}`
+        : `< ${tr('1 мин')}`
 }
 const stateOf = (s) => report?.states.find((x) => x.name === s.name) || { port: s.port }
 function row(s) {
@@ -239,25 +244,24 @@ function row(s) {
     String(s.description || '').replaceAll('\u00b7', '/') ||
     { compose: 'Docker Compose', image: s.image, spring: 'Spring Boot', process: s.command }[s.type]
   return `<div class="grid row ${selected === s.name ? 'chosen' : ''}" data-name="${esc(s.name)}">
- <div class="serviceCell">${btn('moveTab', GripVertical, '', 'grip', 'Перетащите на вкладку или нажмите для переноса')}<button class="name" data-act="detail">${tech(s)}<span><b>${esc(showName(s))}</b><small>${esc(desc)}</small></span></button></div>
- <div class="tabColumn"><button data-act="moveTab" class="tabChip" title="${esc(s.group || 'Без вкладки')} / Переместить во вкладку"><span>${esc(s.group || 'Без вкладки')}</span>${icon(ChevronDown, 13)}</button></div>
- <div><span class="status ${r.state || 'stopped'}" title="${esc(r.detail)}"><i class="dot"></i>${states[r.state] || 'Проверка'}</span></div>
- <div class="health ${color}" title="${esc(r.detail || 'Health check не задан')}">${r.health ? icon(HeartPulse, 16) + esc(r.health) : '<span class="muted">—</span>'}</div>
- <div>${port ? `<button class="port ${r.open ? '' : 'closed'}" data-act="${r.open ? 'port' : 'copyPort'}" title="${r.open ? 'Открыть localhost' : 'Порт не слушает / Скопировать'}${esc(r.ports?.length ? ' / ' + r.ports.join(', ') : '')}">:${port}${r.open ? icon(ArrowUpRight, 13) : ''}</button>` : '—'}</div>
+ <div class="serviceCell">${btn('moveTab', GripVertical, '', 'grip', tr('Перетащите на вкладку или нажмите для переноса'))}<button class="name" data-act="detail">${tech(s)}<span><b>${esc(showName(s))}</b><small>${esc(desc)}</small></span></button></div>
+ <div class="tabColumn"><button data-act="moveTab" class="tabChip" title="${esc(s.group || tr('Без вкладки'))} ${tr('/ Переместить во вкладку')}"><span>${esc(s.group || tr('Без вкладки'))}</span>${icon(ChevronDown, 13)}</button></div>
+ <div><span class="status ${r.state || 'stopped'}" title="${esc(r.detail)}"><i class="dot"></i>${states[r.state] || tr('Проверка')}</span></div>
+ <div class="health ${color}" title="${esc(r.detail || tr('Health check не задан'))}">${r.health ? icon(HeartPulse, 16) + esc(r.health) : '<span class="muted">—</span>'}</div>
+ <div>${port ? `<button class="port ${r.open ? '' : 'closed'}" data-act="${r.open ? 'port' : 'copyPort'}" title="${r.open ? tr('Открыть localhost') : tr('Порт не слушает / Скопировать')}${esc(r.ports?.length ? ' / ' + r.ports.join(', ') : '')}">:${port}${r.open ? icon(ArrowUpRight, 13) : ''}</button>` : '—'}</div>
  <div class="uptime" title="${esc(r.pid ? 'PID ' + r.pid : '')}">${r.active && r.since ? esc(uptime(r.since)) : '—'}</div>
  <div class="controls">
- ${r.active ? btn('restart', RotateCw, '', '', 'Перезапустить', disabled) + btn('stop', Square, '', 'stop', 'Остановить', disabled) : btn('start', Play, '', 'go', 'Запустить', off ? 'disabled' : disabled)}
- ${btn('more', Ellipsis, '', '', 'Дополнительно')}</div></div>`
+ ${r.active ? btn('restart', RotateCw, '', '', tr('Перезапустить'), disabled) + btn('stop', Square, '', 'stop', tr('Остановить'), disabled) : btn('start', Play, '', 'go', tr('Запустить'), off ? 'disabled' : disabled)}
+ ${btn('more', Ellipsis, '', '', tr('Дополнительно'))}</div></div>`
 }
 function paint() {
   if (!p) return
   const busy = working || report?.busy
   const list = services()
   const all = !group || page === 'journal'
-  const tab = all ? ' все' : ' вкладку'
   for (const [a, verb, i] of [
-    ['startGroup', 'Запустить', Play],
-    ['stopGroup', 'Остановить', Square],
+    ['startGroup', all ? tr('Запустить все') : tr('Запустить вкладку'), Play],
+    ['stopGroup', all ? tr('Остановить все') : tr('Остановить вкладку'), Square],
   ]) {
     const button = $('[data-act="' + a + '"]')
     button.disabled =
@@ -267,11 +271,11 @@ function paint() {
       (a === 'stopGroup'
         ? !list.some((s) => stateOf(s).active)
         : !list.some((s) => !stateOf(s).active && !['external', 'unknown'].includes(stateOf(s).state)))
-    button.innerHTML = icon(i) + verb + tab
-    button.title = verb + tab + (all ? '' : ' / ' + group)
+    button.innerHTML = icon(i) + verb
+    button.title = verb + (all ? '' : ' / ' + group)
   }
   $('#branch').innerHTML = report?.branch
-    ? '<button data-act="repository" title="Ветка, коммиты и ссылка на репозиторий">' +
+    ? `<button data-act="repository" title="${tr('Ветка, коммиты и ссылка на репозиторий')}">` +
       icon(GitBranch, 15) +
       '<span>' +
       esc(report.branch) +
@@ -280,7 +284,7 @@ function paint() {
       '</button><i class="sep"></i>'
     : ''
   $('#warning').innerText = report?.legacy
-    ? 'Работает предыдущая версия стека. Остановите её в исходной консоли.'
+    ? tr('Работает предыдущая версия стека. Остановите её в исходной консоли.')
     : ''
   if ($('#rows')) {
     tabs.render()
@@ -294,28 +298,28 @@ function paint() {
       shown.map(row).join('') ||
       `<div class="empty">${
         query
-          ? 'Ничего не найдено'
+          ? tr('Ничего не найдено')
           : group
-            ? `<p>Вкладка пока пуста</p><div>${p.services.length ? btn('members', ListChecks, 'Выбрать сервисы', 'outline') : ''}${btn('newService', Plus, 'Новый сервис', 'soft')}</div>`
-            : btn('newService', Plus, 'Добавить первый сервис', 'outline') +
+            ? `<p>${tr('Вкладка пока пуста')}</p><div>${p.services.length ? btn('members', ListChecks, tr('Выбрать сервисы'), 'outline') : ''}${btn('newService', Plus, tr('Новый сервис'), 'soft')}</div>`
+            : btn('newService', Plus, tr('Добавить первый сервис'), 'outline') +
               ' ' +
-              btn('import', siDocker, 'Импорт Compose', 'outline')
+              btn('import', siDocker, tr('Импорт Compose'), 'outline')
       }</div>`
   }
   const running = report?.states.filter((x) => x.active).length || 0
   const bad = report?.states.filter((x) => x.bad || ['unknown', 'error'].includes(x.state)).length || 0
   $('footer').innerHTML =
-    `<i class="dot ${bad ? 'red' : running ? '' : 'grey'}"></i>${busy ? 'Выполняется операция…' : `Запущено ${running} из ${p.services.length}${bad ? ' / Проблемы: ' + bad : ''}`}<div class="push"></div>${icon(RefreshCw, 13)} Автообновление / ${config.interval} с`
+    `<i class="dot ${bad ? 'red' : running ? '' : 'grey'}"></i>${busy ? tr('Выполняется операция…') : `${tr('Запущено')} ${running} ${tr('из')} ${p.services.length}${bad ? ` ${tr('/ Проблемы:')} ` + bad : ''}`}<div class="push"></div>${icon(RefreshCw, 13)} ${tr('Автообновление /')} ${config.interval} ${tr('с')}`
 }
 function logbar() {
   const el = $('#logbar')
   if (!el) return
-  el.innerHTML = `<strong>${icon(SquareTerminal, 18)} Логи</strong><i class="sep"></i><div class="select"><select id="source"><option value="">Все сервисы</option>${p.services.map((s) => `<option value="${esc(s.name)}" ${s.name === source ? 'selected' : ''}>${esc(showName(s))}</option>`).join('')}</select>${icon(ChevronDown, 14)}</div>
- <div class="push"></div><span class="live ${paused ? 'muted' : ''}"><i class="dot"></i>${paused ? 'Пауза' : 'Live'}</span>
- ${btn('pause', paused ? Play : Pause, '', '', paused ? 'Продолжить' : 'Пауза')}
- ${btn('copyLogs', Copy, '', '', 'Копировать')}
- ${btn('clearLogs', Trash2, '', '', 'Очистить окно')}
- ${page === 'journal' ? btn('services', Minimize2, '', '', 'К сервисам') : btn('expand', expanded ? Minimize2 : Maximize2, '', '', 'Развернуть') + btn('collapse', collapsed ? ChevronUp : ChevronDown, '', '', 'Свернуть')}`
+  el.innerHTML = `<strong>${icon(SquareTerminal, 18)} ${tr('Логи')}</strong><i class="sep"></i><div class="select"><select id="source"><option value="">${tr('Все сервисы')}</option>${p.services.map((s) => `<option value="${esc(s.name)}" ${s.name === source ? 'selected' : ''}>${esc(showName(s))}</option>`).join('')}</select>${icon(ChevronDown, 14)}</div>
+ <div class="push"></div><span class="live ${paused ? 'muted' : ''}"><i class="dot"></i>${paused ? tr('Пауза') : tr('Онлайн')}</span>
+ ${btn('pause', paused ? Play : Pause, '', '', paused ? tr('Продолжить') : tr('Пауза'))}
+ ${btn('copyLogs', Copy, '', '', tr('Копировать'))}
+ ${btn('clearLogs', Trash2, '', '', tr('Очистить окно'))}
+ ${page === 'journal' ? btn('services', Minimize2, '', '', tr('К сервисам')) : btn('expand', expanded ? Minimize2 : Maximize2, '', '', tr('Развернуть')) + btn('collapse', collapsed ? ChevronUp : ChevronDown, '', '', tr('Свернуть'))}`
   $('main').classList.toggle('expanded', expanded && page !== 'journal')
   $('.console').classList.toggle('closed', collapsed && page !== 'journal')
 }
@@ -349,12 +353,12 @@ async function logs() {
   logText = txt
   box.innerHTML = txt
     ? html
-    : `<span class="muted">${source ? 'Нет вывода процесса' : 'Здесь появятся события запуска и изменения статусов'}</span>`
+    : `<span class="muted">${source ? tr('Нет вывода процесса') : tr('Здесь появятся события запуска и изменения статусов')}</span>`
   if (stick) box.scrollTop = box.scrollHeight
 }
 async function refresh() {
   clearTimeout(timer)
-  if (!p) return
+  if (!p || sleeping) return
   const id = ++version
   $('.refresh')?.classList.add('spin')
   try {
@@ -368,7 +372,7 @@ async function refresh() {
   } catch (e) {
     toast(e, true)
   } finally {
-    if (id === version) {
+    if (id === version && !sleeping) {
       $('.refresh')?.classList.remove('spin')
       timer = setTimeout(refresh, config.interval * 1000)
     }
@@ -404,8 +408,8 @@ function modal(title, body, ok, done, extra = '', wide = false) {
   closeMenu()
   tabs.cancelDrag()
   dialog.className = wide ? 'wide' : ''
-  dialog.innerHTML = `<form><div class="modhead"><h2>${esc(title)}</h2>${btn('cancel', X, '', '', 'Закрыть')}</div><div class="body">${body}</div><div class="err"></div>
- <div class="modfoot">${extra}<div class="push"></div>${btn('cancel', null, ok ? 'Отмена' : 'Закрыть', 'outline')}${ok ? `<button class="primary" type="submit">${ok}</button>` : ''}</div></form>`
+  dialog.innerHTML = `<form><div class="modhead"><h2>${esc(title)}</h2>${btn('cancel', X, '', '', tr('Закрыть'))}</div><div class="body">${body}</div><div class="err"></div>
+ <div class="modfoot">${extra}<div class="push"></div>${btn('cancel', null, ok ? tr('Отмена') : tr('Закрыть'), 'outline')}${ok ? `<button class="primary" type="submit">${ok}</button>` : ''}</div></form>`
   formDone = done
   if (!dialog.open) dialog.showModal()
   else $('.body').scrollTop = 0
@@ -432,7 +436,7 @@ dialog.onsubmit = async (e) => {
   if (!b || b.disabled || !formDone) return
   b.disabled = true
   const title = b.textContent
-  b.innerText = 'Подождите…'
+  b.innerText = tr('Подождите…')
   try {
     const result = await formDone(form())
     if (result !== false) dialog.close()
@@ -453,9 +457,9 @@ function error(e) {
 function addProject() {
   board = null
   modal(
-    'Добавить проект',
-    `<p>Откройте папку с исходным кодом или загрузите публичный репозиторий. Сервисы останутся остановленными до запуска.</p>
- ${btn('local', FolderOpen, 'Открыть папку', 'choice')}${btn('git', siGit, 'Клонировать из Git', 'choice')}`,
+    tr('Добавить проект'),
+    `<p>${tr('Откройте папку с исходным кодом или загрузите публичный репозиторий. Сервисы останутся остановленными до запуска.')}</p>
+ ${btn('local', FolderOpen, tr('Открыть папку'), 'choice')}${btn('git', siGit, tr('Клонировать из Git'), 'choice')}`,
   )
 }
 let board = null,
@@ -472,7 +476,7 @@ const options = (list, current) =>
   [...new Set([current, ...list].filter(Boolean))]
     .map((x) => `<option ${x === current ? 'selected' : ''}>${esc(x)}</option>`)
     .join('')
-const pickRow = (input, action, title = 'Обзор') =>
+const pickRow = (input, action, title = tr('Обзор')) =>
   `<div class="pickrow">${input}${btn(action, FolderOpen, title, 'outline')}</div>`
 const bind = (key, fn) => {
   const el = dialog.querySelector('[data-act="' + key + '"]')
@@ -535,31 +539,31 @@ function projectBoard() {
   const d = board
   const isNew = !d.id
   modal(
-    isNew ? 'Добавить проект' : 'Настройки проекта',
-    `${field('name', 'Название проекта', d.name, 'required maxlength=90')}
- ${pickRow(field('root', 'Папка проекта', d.root, 'readonly'), 'browseRoot')}
- ${d.manifest ? '<p class="hint">Загружено из devharbor.json. Проверьте команды и переменные перед запуском.</p>' : d.warning ? '<p class="amber">' + esc(d.warning) + '</p>' : ''}
- <div class="line"><strong>${isNew ? 'Сервисы проекта' : 'Порядок запуска'}</strong><div class="push"></div>${btn('boardScan', Search, 'Найти в папке', 'soft')}${btn('boardAdd', Plus, 'Сервис', 'outline')}</div>
+    isNew ? tr('Добавить проект') : tr('Настройки проекта'),
+    `${field('name', tr('Название проекта'), d.name, 'required maxlength=90')}
+ ${pickRow(field('root', tr('Папка проекта'), d.root, 'readonly'), 'browseRoot')}
+ ${d.manifest ? `<p class="hint">${tr('Загружено из devharbor.json. Проверьте команды и переменные перед запуском.')}</p>` : d.warning ? '<p class="amber">' + esc(d.warning) + '</p>' : ''}
+ <div class="line"><strong>${isNew ? tr('Сервисы проекта') : tr('Порядок запуска')}</strong><div class="push"></div>${btn('boardScan', Search, tr('Найти в папке'), 'soft')}${btn('boardAdd', Plus, tr('Сервис'), 'outline')}</div>
  ${
    d.services.length
-     ? `<p class="hint">${isNew ? 'Выберите нужные сервисы. Проверьте команды до первого запуска.' : 'Сначала запускаются контейнеры, затем локальные команды по порядку.'}</p>
+     ? `<p class="hint">${isNew ? tr('Выберите нужные сервисы. Проверьте команды до первого запуска.') : tr('Сначала запускаются контейнеры, затем локальные команды по порядку.')}</p>
  <div class="sortList">${d.services
    .map(
      (s, i) => `<div class="sortRow">
  ${isNew ? `<input type="checkbox" class="include" data-index="${i}" ${d.off.has(s.name) ? '' : 'checked'}>` : ''}
  ${tech(s)}<button type="button" class="sortName" data-act="boardEdit" data-index="${i}"><b>${esc(showName(s))}</b><small>${esc((s.dir && s.dir !== '.' ? s.dir + ' / ' : '') + (s.command || s.image || s.file || ''))}</small></button>
  <small>${s.port ? ':' + s.port : ''}</small>
- ${btn('up', ChevronUp, '', '', 'Выше', 'data-index="' + i + '" ' + (i ? '' : 'disabled'))}
- ${btn('down', ChevronDown, '', '', 'Ниже', 'data-index="' + i + '" ' + (i + 1 < d.services.length ? '' : 'disabled'))}
- ${btn('boardEdit', Pencil, '', '', 'Изменить', 'data-index="' + i + '"')}
- ${btn('boardRemove', Trash2, '', 'remove', 'Убрать из списка', 'data-index="' + i + '"')}</div>`,
+ ${btn('up', ChevronUp, '', '', tr('Выше'), 'data-index="' + i + '" ' + (i ? '' : 'disabled'))}
+ ${btn('down', ChevronDown, '', '', tr('Ниже'), 'data-index="' + i + '" ' + (i + 1 < d.services.length ? '' : 'disabled'))}
+ ${btn('boardEdit', Pencil, '', '', tr('Изменить'), 'data-index="' + i + '"')}
+ ${btn('boardRemove', Trash2, '', 'remove', tr('Убрать из списка'), 'data-index="' + i + '"')}</div>`,
    )
    .join('')}</div>`
-     : '<p class="hint">Добавьте сервис по шаблону или сохраните пустой проект и вернитесь к нему позже.</p>'
+     : `<p class="hint">${tr('Добавьте сервис по шаблону или сохраните пустой проект и вернитесь к нему позже.')}</p>`
  }
- <div class="line wrap">${btn('boardCompose', siDocker, d.suggest ? 'Загрузить ' + esc(d.suggest) : 'Импорт Compose', 'outline')}
- ${btn('boardFile', FileCode2, 'Из файла', 'soft', 'Импорт списка сервисов DevHarbor')}</div>`,
-    isNew ? 'Создать проект' : 'Сохранить',
+ <div class="line wrap">${btn('boardCompose', siDocker, d.suggest ? `${tr('Загрузить')} ` + esc(d.suggest) : tr('Импорт Compose'), 'outline')}
+ ${btn('boardFile', FileCode2, tr('Из файла'), 'soft', tr('Импорт списка сервисов DevHarbor'))}</div>`,
+    isNew ? tr('Создать проект') : tr('Сохранить'),
     async (f) => {
       const key = await call(
         'save',
@@ -574,7 +578,7 @@ function projectBoard() {
       board = null
       await init(key)
     },
-    isNew ? '' : btn('removeProject', Trash2, 'Убрать проект', 'danger'),
+    isNew ? '' : btn('removeProject', Trash2, tr('Убрать проект'), 'danger'),
     true,
   )
   $('input[name=name]').oninput = (e) => (d.name = e.target.value)
@@ -619,13 +623,13 @@ function projectBoard() {
   bind('boardScan', async () => {
     folders = await call('scan', d.root)
     const found = detectedServices(folders, d.services)
-    if (!found.length) throw Error('Новых команд не найдено. Для YAML выберите «Импорт Compose».')
-    importReview(found, 'Найдены сервисы')
+    if (!found.length) throw Error(tr('Новых команд не найдено. Для YAML выберите «Импорт Compose».'))
+    importReview(found, tr('Найдены сервисы'))
   })
 }
 async function importFile() {
   const list = await call('pick', projectData().root, 'json')
-  if (list) importReview(list, 'Импорт сервисов')
+  if (list) importReview(list, tr('Импорт сервисов'))
 }
 function importReview(added, title) {
   const d = projectData()
@@ -633,15 +637,15 @@ function importReview(added, title) {
   const list = added
     .filter((s) => !names.has(s.name.toLowerCase()))
     .map((s) => (!board && group ? { ...s, group } : s))
-  if (!list.length) throw Error('Новых сервисов не найдено. Проверьте имена и файл.')
+  if (!list.length) throw Error(tr('Новых сервисов не найдено. Проверьте имена и файл.'))
   modal(
     title,
-    `<p>Проверьте выбранные сервисы. Запускать их можно будет после сохранения.</p>${!board && group ? '<p>Вкладка / ' + esc(group) + '</p>' : ''}
+    `<p>${tr('Проверьте выбранные сервисы. Запускать их можно будет после сохранения.')}</p>${!board && group ? `<p>${tr('Вкладка /')} ` + esc(group) + '</p>' : ''}
  <div class="sortList">${list.map((s, i) => `<label class="sortRow check"><input type="checkbox" class="take" checked value="${i}">${tech(s)}<span class="sortName"><b>${esc(showName(s))}</b><small>${esc(s.command || s.image || s.description || s.file)}</small></span><small>${s.port ? ':' + esc(s.port) : ''}</small></label>`).join('')}</div>`,
-    'Добавить',
+    tr('Добавить'),
     async () => {
       const selected = $$('.take:checked').map((el) => list[el.value])
-      if (!selected.length) throw Error('Выберите хотя бы один сервис')
+      if (!selected.length) throw Error(tr('Выберите хотя бы один сервис'))
       if (board) {
         board.services.push(...selected)
         projectBoard()
@@ -649,7 +653,7 @@ function importReview(added, title) {
       }
       await init(await call('save', { ...p, services: [...p.services, ...selected] }, p.id))
     },
-    btn('backStep', ArrowLeft, 'Назад'),
+    btn('backStep', ArrowLeft, tr('Назад')),
     true,
   )
   bind('backStep', () => (board ? projectBoard() : presetPicker()))
@@ -658,17 +662,17 @@ function composePicker() {
   const d = projectData()
   const files = folders.flatMap((f) => f.composeFiles)
   modal(
-    'Импорт Docker Compose',
-    `<p>Выберите доверенный YAML. Docker Compose прочитает его, затем вы сможете отметить нужные сервисы.</p>
- ${pickRow(field('file', 'Файл Compose', d.suggest || files[0] || 'compose.yaml', 'required list="yaml"'), 'pickYaml')}
+    tr('Импорт Docker Compose'),
+    `<p>${tr('Выберите доверенный YAML. Docker Compose прочитает его, затем вы сможете отметить нужные сервисы.')}</p>
+ ${pickRow(field('file', tr('Файл Compose'), d.suggest || files[0] || 'compose.yaml', 'required list="yaml"'), 'pickYaml')}
  <datalist id="yaml">${options(files)}</datalist>`,
-    'Показать сервисы',
+    tr('Показать сервисы'),
     async ({ file }) => {
       const list = await call('compose', d.root, file)
-      importReview(list, 'Сервисы Docker Compose')
+      importReview(list, tr('Сервисы Docker Compose'))
       return false
     },
-    btn('backStep', ArrowLeft, 'Назад'),
+    btn('backStep', ArrowLeft, tr('Назад')),
   )
   bind('pickYaml', async () => {
     const file = await call('pick', d.root, 'yaml')
@@ -683,24 +687,24 @@ async function presetPicker() {
   const tile = (key, title, desc, i, color, prop = 'template') =>
     `<button type="button" class="tile" data-act="${prop}" data-index="${key}" title="${esc(desc)}"><span class="tech" style="--tech:${color}">${icon(i, 23)}</span><span><b>${esc(title)}</b><small>${esc(desc)}</small></span></button>`
   modal(
-    'Добавить сервис',
-    `<div class="pickerTop"><p>Выберите технологию. DevHarbor предложит команду и порт.</p><input id="templateSearch" placeholder="Поиск шаблона" autocomplete="off"></div>
- ${found.length ? `<div class="block"><strong>Найдено в проекте</strong><div class="tiles">${found.map((s, i) => tile(i, s.name, s.dir + ' / ' + s.command, ...templates[s.preset].slice(2, 4), 'suggestion')).join('')}</div></div>` : ''}
+    tr('Добавить сервис'),
+    `<div class="pickerTop"><p>${tr('Выберите технологию. DevHarbor предложит команду и порт.')}</p><input id="templateSearch" placeholder="${tr('Поиск шаблона')}" autocomplete="off"></div>
+ ${found.length ? `<div class="block"><strong>${tr('Найдено в проекте')}</strong><div class="tiles">${found.map((s, i) => tile(i, s.name, s.dir + ' / ' + s.command, ...templates[s.preset].slice(2, 4), 'suggestion')).join('')}</div></div>` : ''}
  ${[
-   ['Веб-приложения и JavaScript', ['vite', 'next', 'nuxt', 'node', 'js']],
-   ['Python и серверные приложения', ['python', 'fastapi', 'django', 'flask', 'spring', 'dotnet']],
-   ['Go, Docker и другие команды', ['go', 'compose', 'image', 'postgres', 'redis', 'custom']],
+   [tr('Веб-приложения и JavaScript'), ['vite', 'next', 'nuxt', 'node', 'js']],
+   [tr('Python и серверные приложения'), ['python', 'fastapi', 'django', 'flask', 'spring', 'dotnet']],
+   [tr('Go, Docker и другие команды'), ['go', 'compose', 'image', 'postgres', 'redis', 'custom']],
  ]
    .map(
      ([label, keys]) =>
        `<div class="block"><strong>${label}</strong><div class="tiles">${keys.map((k) => tile(k, ...templates[k].slice(0, 4))).join('')}</div></div>`,
    )
    .join('')}
- <p id="noTemplates" hidden>Шаблон не найден. Попробуйте «Своя команда».</p>`,
+ <p id="noTemplates" hidden>${tr('Шаблон не найден. Попробуйте «Своя команда».')}</p>`,
     null,
     null,
-    (board ? btn('backStep', ArrowLeft, 'К проекту') : '') +
-      btn('fileFromPicker', FileCode2, 'Из файла', 'outline'),
+    (board ? btn('backStep', ArrowLeft, tr('К проекту')) : '') +
+      btn('fileFromPicker', FileCode2, tr('Из файла'), 'outline'),
     true,
   )
   dialog.classList.add('picker')
@@ -742,7 +746,7 @@ async function serviceEdit(s, adding = false) {
   let folder = isLocal ? (await call('inspectFolder', d.root, s.dir || '.')) || {} : {}
   const automatic = adding && !s.duplicate && kind !== 'custom'
   const envRow = (key = '', value = '') =>
-    `<div class="envRow"><input class="envKey" placeholder="Например, PORT" value="${esc(key)}" aria-label="Имя переменной"><input class="envValue" type="text" autocomplete="off" placeholder="Значение" value="${esc(value)}" aria-label="Значение переменной">${btn('dropEnv', X, '', '', 'Удалить переменную')}</div>`
+    `<div class="envRow"><input class="envKey" placeholder="${tr('Например, PORT')}" value="${esc(key)}" aria-label="${tr('Имя переменной')}"><input class="envValue" type="text" autocomplete="off" placeholder="${tr('Значение')}" value="${esc(value)}" aria-label="${tr('Значение переменной')}">${btn('dropEnv', X, '', '', tr('Удалить переменную'))}</div>`
   const extras = Object.entries(s.env || {})
     .map(([k, v]) => envRow(k, v))
     .join('')
@@ -751,34 +755,39 @@ async function serviceEdit(s, adding = false) {
   const envPassword = adding && kind === 'postgres'
   const name = adding ? s.label || s.name : showName(s)
   modal(
-    adding ? 'Новый сервис' : 'Изменить сервис',
-    `<div class="templateHead"><span class="tech" style="--tech:${def[3]}">${icon(def[2], 23)}</span><div><b>${esc(def[0])}</b><p>${esc(def[1])}</p></div><div class="push"></div>${adding ? btn('changeTemplate', Layers, 'Сменить шаблон', 'soft') : ''}</div>
- <div class="pair">${field('label', 'Название', name, 'required maxlength=100 placeholder="Например, Каталог товаров"')}
- <label>Вкладка<select name="group"><option value="">Без вкладки</option>${groupOptions.map((x) => `<option value="${esc(x)}" ${s.group === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}<option value="/new/">+ Создать вкладку…</option></select></label></div>
- <div id="tabField" hidden>${field('newTabName', 'Название вкладки', '', 'maxlength=60 placeholder="Например, Мобильные приложения"')}</div>
+    adding ? tr('Новый сервис') : tr('Изменить сервис'),
+    `<div class="templateHead"><span class="tech" style="--tech:${def[3]}">${icon(def[2], 23)}</span><div><b>${esc(def[0])}</b><p>${esc(def[1])}</p></div><div class="push"></div>${adding ? btn('changeTemplate', Layers, tr('Сменить шаблон'), 'soft') : ''}</div>
+ <div class="pair">${field('label', tr('Название'), name, `required maxlength=100 placeholder="${tr('Например, Каталог товаров')}"`)}
+ <label>${tr('Вкладка')}<select name="group"><option value="">${tr('Без вкладки')}</option>${groupOptions.map((x) => `<option value="${esc(x)}" ${s.group === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}<option value="/new/">${tr('+ Создать вкладку…')}</option></select></label></div>
+ <div id="tabField" hidden>${field('newTabName', tr('Название вкладки'), '', `maxlength=60 placeholder="${tr('Например, Мобильные приложения')}"`)}</div>
  ${
    isLocal
-     ? pickRow(field('dir', 'Рабочая папка', s.dir || '.', 'required'), 'pickDir') +
+     ? pickRow(field('dir', tr('Рабочая папка'), s.dir || '.', 'required'), 'pickDir') +
        '<div id="helpers"></div>'
      : s.type === 'compose'
-       ? pickRow(field('file', 'Файл Compose', s.file, 'required'), 'pickCompose') +
-         field('service', 'Имя сервиса в Compose', s.service || s.name, 'required')
-       : field('image', 'Образ Docker', s.image, 'required placeholder="Например, redis:7-alpine"')
+       ? pickRow(field('file', tr('Файл Compose'), s.file, 'required'), 'pickCompose') +
+         field('service', tr('Имя сервиса в Compose'), s.service || s.name, 'required')
+       : field(
+           'image',
+           tr('Образ Docker'),
+           s.image,
+           `required placeholder="${tr('Например, redis:7-alpine')}"`,
+         )
  }
- ${envPassword ? field('dbpass', 'Пароль базы данных', '', 'required type=password autocomplete=new-password') + '<p class="hint">Сохранится в переменной POSTGRES_PASSWORD локального проекта. Не используйте рабочие пароли.</p>' : ''}
- <div class="pair">${field('port', 'Локальный порт', s.port || '', 'type=number min=1 max=65535 placeholder="Без проверки порта"')}
- ${s.type === 'image' ? field('target', 'Порт в контейнере', s.target || '', 'type=number min=1 max=65535 placeholder="Как локальный"') : field('health', 'Путь проверки HTTP', s.health, 'placeholder="Необязательно, например /health"')}</div>
- ${isLocal ? `<div class="commandBox">${field('command', 'Команда запуска', s.command, 'required spellcheck=false')}<span id="cmdHint" class="hint"></span></div>` : ''}
- ${field('description', 'Назначение', s.description?.replaceAll('\u00b7', '/'), 'placeholder="Что делает этот сервис?"')}
- <details class="advanced"><summary>Переменные окружения и дополнительные настройки</summary>
+ ${envPassword ? field('dbpass', tr('Пароль базы данных'), '', 'required type=password autocomplete=new-password') + `<p class="hint">${tr('Сохранится в переменной POSTGRES_PASSWORD локального проекта. Не используйте рабочие пароли.')}</p>` : ''}
+ <div class="pair">${field('port', tr('Локальный порт'), s.port || '', `type=number min=1 max=65535 placeholder="${tr('Без проверки порта')}"`)}
+ ${s.type === 'image' ? field('target', tr('Порт в контейнере'), s.target || '', `type=number min=1 max=65535 placeholder="${tr('Как локальный')}"`) : field('health', tr('Путь проверки HTTP'), s.health, `placeholder="${tr('Необязательно, например /health')}"`)}</div>
+ ${isLocal ? `<div class="commandBox">${field('command', tr('Команда запуска'), s.command, 'required spellcheck=false')}<span id="cmdHint" class="hint"></span></div>` : ''}
+ ${field('description', tr('Назначение'), s.description?.replaceAll('\u00b7', '/'), `placeholder="${tr('Что делает этот сервис?')}"`)}
+ <details class="advanced"><summary>${tr('Переменные окружения и дополнительные настройки')}</summary>
  <div class="advFields"><div id="envRows">${extras}</div>
- <div>${btn('addEnv', Plus, 'Переменная', 'outline')}</div>
- <p class="hint">Значения сохраняются в открытом виде на этом компьютере.</p>
- ${s.type === 'image' ? field('health', 'Путь проверки HTTP', s.health) : ''}
- ${field('name', 'Идентификатор для MCP', s.name, 'maxlength=81 placeholder="Будет создан автоматически"')}
- <p class="hint">Идентификатор связывает сервис с логами и процессом. Для переименования достаточно изменить название.</p>
- ${s.prepare ? `<p>Перед запуском / ${esc(s.prepare)}</p>` : ''}</div></details>`,
-    adding ? 'Добавить сервис' : 'Сохранить',
+ <div>${btn('addEnv', Plus, tr('Переменная'), 'outline')}</div>
+ <p class="hint">${tr('Значения сохраняются в открытом виде на этом компьютере.')}</p>
+ ${s.type === 'image' ? field('health', tr('Путь проверки HTTP'), s.health) : ''}
+ ${field('name', tr('Идентификатор для MCP'), s.name, `maxlength=81 placeholder="${tr('Будет создан автоматически')}"`)}
+ <p class="hint">${tr('Идентификатор связывает сервис с логами и процессом. Для переименования достаточно изменить название.')}</p>
+ ${s.prepare ? `<p>${tr('Перед запуском /')} ${esc(s.prepare)}</p>` : ''}</div></details>`,
+    adding ? tr('Добавить сервис') : tr('Сохранить'),
     async (f) => {
       const env = {}
       for (const row of $$('.envRow')) {
@@ -786,15 +795,15 @@ async function serviceEdit(s, adding = false) {
           v = row.querySelector('.envValue').value
         if (!key && !v) continue
         if (!/^[a-zA-Z_]\w*$/.test(key) || key === '__proto__' || Object.hasOwn(env, key))
-          throw Error('Проверьте имя переменной: ' + key)
+          throw Error(`${tr('Проверьте имя переменной:')} ` + key)
         env[key] = v
       }
       if (envPassword) env.POSTGRES_PASSWORD = f.dbpass
       const name = f.name.trim() || availableName(cleanName(f.label) || kind, d.services)
       if (!/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,80}$/.test(name))
-        throw Error('Идентификатор должен начинаться с латинской буквы или цифры.')
+        throw Error(tr('Идентификатор должен начинаться с латинской буквы или цифры.'))
       if (d.services.some((x) => x !== s && x.name.toLowerCase() === name.toLowerCase()))
-        throw Error('Этот идентификатор уже занят. Измените его в дополнительных настройках.')
+        throw Error(tr('Этот идентификатор уже занят. Измените его в дополнительных настройках.'))
       const next = {
         type: s.type,
         name,
@@ -807,8 +816,8 @@ async function serviceEdit(s, adding = false) {
         prepare: s.prepare,
         preset: kind,
       }
-      if (!f.label.trim()) throw Error('Введите название сервиса')
-      if (next.health && !next.port) throw Error('Для HTTP-проверки укажите порт.')
+      if (!f.label.trim()) throw Error(tr('Введите название сервиса'))
+      if (next.health && !next.port) throw Error(tr('Для HTTP-проверки укажите порт.'))
       if (isLocal) Object.assign(next, { command: f.command, dir: f.dir })
       else if (s.type === 'compose') Object.assign(next, { file: f.file, service: f.service })
       else Object.assign(next, { image: f.image, target: Number(f.target || f.port) })
@@ -822,13 +831,13 @@ async function serviceEdit(s, adding = false) {
       const key = await call('save', { ...p, services }, p.id)
       if (group || f.group === '/new/') localStorage.setItem('tab/' + key, next.group)
       await init(key)
-      toast(adding ? 'Сервис добавлен' : 'Изменения сохранены')
+      toast(adding ? tr('Сервис добавлен') : tr('Изменения сохранены'))
     },
     adding
-      ? btn('changeBack', ArrowLeft, 'Назад')
+      ? btn('changeBack', ArrowLeft, tr('Назад'))
       : board
-        ? btn('changeBack', ArrowLeft, 'К проекту')
-        : btn('removeService', Trash2, 'Убрать', 'danger'),
+        ? btn('changeBack', ArrowLeft, tr('К проекту'))
+        : btn('removeService', Trash2, tr('Убрать'), 'danger'),
     true,
   )
   $('[name=group]').onchange = (e) => {
@@ -862,8 +871,8 @@ async function serviceEdit(s, adding = false) {
     const sync = () => {
       if (!manual) el('command').value = commandFor(kind, folder, form())
       hint.textContent = manual
-        ? 'Команда сохранится как введена.'
-        : 'Команда создана по шаблону. Если вы измените её вручную, автоподстановка остановится.'
+        ? tr('Команда сохранится как введена.')
+        : tr('Команда создана по шаблону. Если вы измените её вручную, автоподстановка остановится.')
     }
     const dropdown = (key, label, list, current) =>
       `<label>${label}<select name="${key}">${options(list, current)}</select></label>`
@@ -871,41 +880,46 @@ async function serviceEdit(s, adding = false) {
       let html = ''
       if (npmPresets.includes(kind)) {
         html =
-          dropdown('manager', 'Менеджер пакетов', ['npm', 'pnpm', 'yarn', 'bun'], folder.manager || 'npm') +
+          dropdown(
+            'manager',
+            tr('Менеджер пакетов'),
+            ['npm', 'pnpm', 'yarn', 'bun'],
+            folder.manager || 'npm',
+          ) +
           dropdown(
             'task',
-            'Сценарий package.json',
+            tr('Сценарий package.json'),
             folder.scripts?.length ? folder.scripts : ['dev', 'start', 'serve'],
             folder.run || folder.scripts?.[0] || (kind === 'node' ? 'start' : 'dev'),
           )
       } else if (pyPresets.includes(kind)) {
         html = dropdown(
           'python',
-          'Интерпретатор',
+          tr('Интерпретатор'),
           ['python', 'python3', ...(config.win ? ['py'] : [])],
           folder.py || (config.win ? 'python' : 'python3'),
         )
         if (kind === 'fastapi')
           html += field(
             'module',
-            'Модуль приложения',
+            tr('Модуль приложения'),
             (folder.pythonEntry || 'main.py').replace(/\.py$/, '') + ':app',
           )
         else if (kind !== 'django')
           html += folder.pythonFiles?.length
-            ? dropdown('entry', 'Файл запуска', folder.pythonFiles, folder.pythonEntry)
-            : field('entry', 'Файл запуска', 'main.py')
+            ? dropdown('entry', tr('Файл запуска'), folder.pythonFiles, folder.pythonEntry)
+            : field('entry', tr('Файл запуска'), 'main.py')
       } else if (kind === 'js')
         html = folder.jsFiles?.length
-          ? dropdown('entry', 'Файл запуска', folder.jsFiles, folder.jsEntry)
-          : field('entry', 'Файл запуска', 'index.js')
+          ? dropdown('entry', tr('Файл запуска'), folder.jsFiles, folder.jsEntry)
+          : field('entry', tr('Файл запуска'), 'index.js')
       else if (isSpring)
-        html = dropdown('build', 'Система сборки', ['gradle', 'maven'], folder.springBuild || 'gradle')
+        html = dropdown('build', tr('Система сборки'), ['gradle', 'maven'], folder.springBuild || 'gradle')
       $('#helpers').innerHTML = html ? `<div class="pair">${html}</div>` : ''
       if (html && manual)
         $('#helpers').insertAdjacentHTML(
           'beforeend',
-          btn('generateCmd', RefreshCw, 'Подставить команду по шаблону', 'soft'),
+          btn('generateCmd', RefreshCw, tr('Подставить команду по шаблону'), 'soft'),
         )
       bind('generateCmd', () => {
         manual = false
@@ -920,7 +934,7 @@ async function serviceEdit(s, adding = false) {
       const details = await call('inspectFolder', d.root, dir)
       if (!dialog.open || !el('dir') || el('dir').value !== dir) return
       if (!details) {
-        hint.innerText = 'Папка не найдена. Проверьте путь.'
+        hint.innerText = tr('Папка не найдена. Проверьте путь.')
         return
       }
       folder = details
@@ -931,7 +945,7 @@ async function serviceEdit(s, adding = false) {
         manual = true
         controls()
       }
-      hint.textContent = 'Используется введённая команда.'
+      hint.textContent = tr('Используется введённая команда.')
     }
     el('port').oninput = sync
     el('dir').onchange = () => recheck().catch(error)
@@ -951,13 +965,13 @@ async function serviceEdit(s, adding = false) {
 function rename(item, project = false) {
   const value = project ? item.name : showName(item)
   modal(
-    project ? 'Переименовать проект' : 'Переименовать сервис',
-    field('value', 'Новое название', value, 'required maxlength=90') +
-      '<p>Папки, команды и запущенные процессы останутся без изменений.</p>',
-    'Переименовать',
+    project ? tr('Переименовать проект') : tr('Переименовать сервис'),
+    field('value', tr('Новое название'), value, 'required maxlength=90') +
+      `<p>${tr('Папки, команды и запущенные процессы останутся без изменений.')}</p>`,
+    tr('Переименовать'),
     async (f) => {
       const name = f.value.trim()
-      if (!name) throw Error('Введите название')
+      if (!name) throw Error(tr('Введите название'))
       const data = project
         ? { ...item, name }
         : { ...p, services: p.services.map((x) => (x === item ? { ...x, label: name } : x)) }
@@ -969,61 +983,61 @@ function rename(item, project = false) {
 async function repository() {
   const info = await call('gitInfo', p.id)
 
-  const branch = info.branch || 'Отдельный коммит'
+  const branch = info.branch || tr('Отдельный коммит')
   modal(
     'Git / ' + p.name,
-    `<div class="repoTitle">${icon(GitBranch, 22)}<b>${esc(branch)}</b><div class="push"></div>${info.branch ? btn('copyBranch', Copy, 'Копировать ветку', 'soft') : ''}</div>
+    `<div class="repoTitle">${icon(GitBranch, 22)}<b>${esc(branch)}</b><div class="push"></div>${info.branch ? btn('copyBranch', Copy, tr('Копировать ветку'), 'soft') : ''}</div>
  <div class="details">${[
-   ['Репозиторий', info.repo || 'Локальный проект без веб-ссылки'],
-   ['Отслеживает', info.upstream || 'Не настроено'],
+   [tr('Репозиторий'), info.repo || tr('Локальный проект без веб-ссылки')],
+   [tr('Отслеживает'), info.upstream || tr('Не настроено')],
    [
-     'Последний коммит',
-     info.hash ? info.hash + ' / ' + info.date + ' / ' + info.subject : 'Пока нет коммитов',
+     tr('Последний коммит'),
+     info.hash ? info.hash + ' / ' + info.date + ' / ' + info.subject : tr('Пока нет коммитов'),
    ],
    [
-     'Рабочие файлы',
+     tr('Рабочие файлы'),
      info.changed === 0
-       ? 'Без изменений'
+       ? tr('Без изменений')
        : info.changed === null
-         ? 'Не удалось проверить'
-         : 'Есть локальные изменения',
+         ? tr('Не удалось проверить')
+         : tr('Есть локальные изменения'),
    ],
  ]
    .map(([key, v]) => `<div>${key}</div><b>${esc(v)}</b>`)
    .join('')}</div>
- ${!info.hash ? '<p class="hint">Git выбрал имя ветки. После первого коммита появится история и станет доступно переключение.</p>' : ''}
- <div class="line wrap">${info.repo ? btn('openRemote', ExternalLink, 'Репозиторий', 'outline') + btn('copyRemote', Copy, 'Ссылка', 'soft') : !info.hasOrigin ? btn('connectOrigin', Plus, 'Привязать репозиторий', 'outline') : ''}
- ${info.branchUrl ? btn('openBranch', GitBranch, 'Открыть ветку', 'outline') + btn('copyBranchUrl', Copy, 'Ссылка на ветку', 'soft') : ''}</div>
+ ${!info.hash ? `<p class="hint">${tr('Git выбрал имя ветки. После первого коммита появится история и станет доступно переключение.')}</p>` : ''}
+ <div class="line wrap">${info.repo ? btn('openRemote', ExternalLink, tr('Репозиторий'), 'outline') + btn('copyRemote', Copy, tr('Ссылка'), 'soft') : !info.hasOrigin ? btn('connectOrigin', Plus, tr('Привязать репозиторий'), 'outline') : ''}
+ ${info.branchUrl ? btn('openBranch', GitBranch, tr('Открыть ветку'), 'outline') + btn('copyBranchUrl', Copy, tr('Ссылка на ветку'), 'soft') : ''}</div>
  ${
    info.branches.length
-     ? `<div class="line"><strong>Локальные ветки</strong><small>${info.branches.length}</small></div>
- <div class="branchList">${info.branches.map((name, i) => `<button type="button" data-act="changeBranch" data-index="${i}" ${info.changed !== 0 || name === branch ? 'disabled' : ''}>${icon(GitBranch, 16)}<span>${esc(name)}</span><div class="push"></div>${name === branch ? 'Текущая' : info.changed === 0 ? 'Переключиться' : 'Заблокировано'}</button>`).join('')}</div>
- <p class="hint">${info.changed === 0 ? 'При переключении Git обновит файлы в папке проекта.' : 'Сохраните изменения в Git перед переключением ветки.'}</p>`
+     ? `<div class="line"><strong>${tr('Локальные ветки')}</strong><small>${info.branches.length}</small></div>
+ <div class="branchList">${info.branches.map((name, i) => `<button type="button" data-act="changeBranch" data-index="${i}" ${info.changed !== 0 || name === branch ? 'disabled' : ''}>${icon(GitBranch, 16)}<span>${esc(name)}</span><div class="push"></div>${name === branch ? tr('Текущая') : info.changed === 0 ? tr('Переключиться') : tr('Заблокировано')}</button>`).join('')}</div>
+ <p class="hint">${info.changed === 0 ? tr('При переключении Git обновит файлы в папке проекта.') : tr('Сохраните изменения в Git перед переключением ветки.')}</p>`
      : ''
  }`,
     null,
     null,
-    btn('repoFolder', FolderOpen, 'Открыть папку', 'outline'),
+    btn('repoFolder', FolderOpen, tr('Открыть папку'), 'outline'),
     true,
   )
   bind('repoFolder', () => call('folder', p.id))
   bind('connectOrigin', () => {
     modal(
-      'Привязать репозиторий',
+      tr('Привязать репозиторий'),
       field(
         'url',
-        'Адрес origin',
+        tr('Адрес origin'),
         '',
         'type=url required placeholder="https://github.com/team/project.git"',
       ) +
-        '<p>DevHarbor добавит адрес в локальные настройки Git для этой папки. Файлы останутся на компьютере. Push и загрузка изменений не выполняются.</p>',
-      'Привязать',
+        `<p>${tr('DevHarbor добавит адрес в локальные настройки Git для этой папки. Файлы останутся на компьютере. Push и загрузка изменений не выполняются.')}</p>`,
+      tr('Привязать'),
       async (f) => {
         await call('connectOrigin', p.id, f.url.trim())
         await repository()
         return false
       },
-      btn('returnRepo', ArrowLeft, 'Назад'),
+      btn('returnRepo', ArrowLeft, tr('Назад')),
     )
     bind('returnRepo', repository)
   })
@@ -1036,37 +1050,37 @@ async function repository() {
   ])
     bind(a, async (b) => {
       await call('copy', text)
-      b.innerText = 'Скопировано'
+      b.innerText = tr('Скопировано')
     })
   bindList('changeBranch', (index) => {
     const name = info.branches[index]
     modal(
-      'Переключить ветку?',
-      `<code>${esc(branch)} → ${esc(name)}</code><p>Git обновит файлы проекта. Работающие сервисы могут автоматически перезагрузиться.</p>`,
-      'Переключить',
+      tr('Переключить ветку?'),
+      `<code>${esc(branch)} → ${esc(name)}</code><p>${tr('Git обновит файлы проекта. Работающие сервисы могут автоматически перезагрузиться.')}</p>`,
+      tr('Переключить'),
       async () => {
         await call('switchBranch', p.id, name)
         await refresh()
-        toast('Текущая ветка / ' + name)
+        toast(`${tr('Текущая ветка /')} ` + name)
       },
-      btn('returnRepo', ArrowLeft, 'Назад'),
+      btn('returnRepo', ArrowLeft, tr('Назад')),
     )
     bind('returnRepo', repository)
   })
 }
 function removeService(s) {
   modal(
-    'Убрать сервис из проекта?',
-    `<p>${esc(showName(s))} будет исключён из списка. Файлы останутся на диске.</p>`,
-    'Убрать',
+    tr('Убрать сервис из проекта?'),
+    `<p>${esc(showName(s))} ${tr('будет исключён из списка. Файлы останутся на диске.')}</p>`,
+    tr('Убрать'),
     async () => await init(await call('save', { ...p, services: p.services.filter((x) => x !== s) }, p.id)),
   )
 }
 function removeProject(item) {
   modal(
-    'Убрать проект из списка?',
-    `<p>Файлы ${esc(item.name)} останутся на диске.</p>`,
-    'Убрать',
+    tr('Убрать проект из списка?'),
+    `<p>${tr('Файлы')} ${esc(item.name)} ${tr('останутся на диске.')}</p>`,
+    tr('Убрать'),
     async () => {
       await call('save', null, item.id, true)
       await init()
@@ -1077,18 +1091,18 @@ async function projectMenu(item, anchor) {
   if (!item) return
   const choice = await menu(
     [
-      ...(p === item ? [] : [['open', 'Открыть проект']]),
-      ['name', 'Переименовать…'],
-      ['config', 'Настройки проекта…'],
+      ...(p === item ? [] : [['open', tr('Открыть проект')]]),
+      ['name', tr('Переименовать…')],
+      ['config', tr('Настройки проекта…')],
       null,
-      ['folder', 'Открыть папку'],
-      ['copy', 'Копировать путь'],
-      ['repo', 'Git и ветки…'],
+      ['folder', tr('Открыть папку')],
+      ['copy', tr('Копировать путь')],
+      ['repo', tr('Git и ветки…')],
       null,
-      ['add', 'Добавить сервис…'],
-      ['compose', 'Импорт Compose…'],
+      ['add', tr('Добавить сервис…')],
+      ['compose', tr('Импорт Compose…')],
       null,
-      ['remove', 'Убрать из списка…'],
+      ['remove', tr('Убрать из списка…')],
     ],
     anchor,
     item.name,
@@ -1097,7 +1111,7 @@ async function projectMenu(item, anchor) {
   if (choice === 'folder') return call('folder', item.id)
   if (choice === 'copy') {
     await call('copy', item.root)
-    return toast('Путь скопирован')
+    return toast(tr('Путь скопирован'))
   }
   if (choice === 'name') return rename(item, true)
   if (choice === 'remove') return removeProject(item)
@@ -1117,29 +1131,29 @@ async function serviceMenu(s, anchor) {
   const blocked = working || report?.busy || !report
   const choice = await menu(
     [
-      ['details', 'Подробности'],
-      ['logs', 'Показать логи'],
+      ['details', tr('Подробности')],
+      ['logs', tr('Показать логи')],
       null,
       ...(r.active
         ? [
-            ['restart', 'Перезапустить', blocked],
-            ['stop', 'Остановить…', blocked],
+            ['restart', tr('Перезапустить'), blocked],
+            ['stop', tr('Остановить…'), blocked],
           ]
-        : [['start', 'Запустить', blocked || ['external', 'unknown'].includes(r.state)]]),
+        : [['start', tr('Запустить'), blocked || ['external', 'unknown'].includes(r.state)]]),
       ...(r.port
         ? [
-            ['open', 'Открыть localhost:' + r.port, !r.open],
-            ['copyPort', 'Копировать порт'],
+            ['open', tr('Открыть localhost:') + r.port, !r.open],
+            ['copyPort', tr('Копировать порт')],
           ]
         : []),
       null,
-      ['move', 'Переместить во вкладку…'],
-      ['edit', 'Изменить…'],
-      ['rename', 'Переименовать…'],
-      ['clone', 'Дублировать…'],
-      ['copy', 'Копировать имя'],
+      ['move', tr('Переместить во вкладку…')],
+      ['edit', tr('Изменить…')],
+      ['rename', tr('Переименовать…')],
+      ['clone', tr('Дублировать…')],
+      ['copy', tr('Копировать имя')],
       null,
-      ['delete', 'Убрать из проекта…'],
+      ['delete', tr('Убрать из проекта…')],
     ],
     anchor,
     showName(s),
@@ -1169,7 +1183,7 @@ async function serviceMenu(s, anchor) {
         {
           ...s,
           name: availableName(s.name.slice(0, 68) + '-copy', p.services),
-          label: showName(s) + ' (копия)',
+          label: showName(s) + ` ${tr('(копия)')}`,
           port: 0,
           health: '',
           duplicate: true,
@@ -1181,7 +1195,7 @@ async function serviceMenu(s, anchor) {
     case 'copyPort':
     case 'copy':
       await call('copy', choice === 'copy' ? s.name : String(r.port))
-      toast('Скопировано')
+      toast(tr('Скопировано'))
       return
   }
 }
@@ -1264,16 +1278,19 @@ function detail(s) {
   modal(
     showName(s),
     `<div class="details">${[
-      ['Назначение', s.description?.replaceAll('\u00b7', '/')],
-      ['Состояние', states[r.state]],
-      ['Проверка', r.health],
-      ['Порт', r.port ? ':' + r.port + (r.open ? ' / открыт' : ' / закрыт') : null],
+      [tr('Назначение'), s.description?.replaceAll('\u00b7', '/')],
+      [tr('Состояние'), states[r.state]],
+      [tr('Проверка'), r.health],
+      [tr('Порт'), r.port ? ':' + r.port + (r.open ? ` ${tr('/ открыт')}` : ` ${tr('/ закрыт')}`) : null],
       ['PID', r.pid],
-      ['Запущен', r.active && r.since ? new Date(r.since).toLocaleString('ru') : null],
-      ['Источник', s.command || s.image || s.file + ' → ' + s.service],
-      ['Каталог', s.dir],
+      [
+        tr('Запущен'),
+        r.active && r.since ? new Date(r.since).toLocaleString(document.documentElement.lang) : null,
+      ],
+      [tr('Источник'), s.command || s.image || s.file + ' → ' + s.service],
+      [tr('Каталог'), s.dir],
       ['HTTP', s.health],
-      ['Подготовка', s.prepare],
+      [tr('Подготовка'), s.prepare],
     ]
       .filter(([, v]) => v)
       .map(([k, v]) => `<div>${k}</div><b>${esc(v)}</b>`)
@@ -1281,36 +1298,74 @@ function detail(s) {
  ${r.detail ? `<pre class="reason">${esc(r.detail)}</pre>` : ''}`,
     null,
     null,
-    btn('viewLogs', Terminal, 'Логи', 'outline') + btn('editService', Pencil, 'Изменить', 'outline'),
+    btn('viewLogs', Terminal, tr('Логи'), 'outline') + btn('editService', Pencil, tr('Изменить'), 'outline'),
   )
 }
 function mcp() {
   const command = { command: 'node', args: [config.mcpPath, config.connection] }
+  const client = (name, key, syntax, logo) => `<div class="agentCard">
+    <strong>${icon(logo, 20)} ${name}</strong><code>${syntax}</code>
+    ${btn(key, Plug, tr('Подключить'), 'outline', tr('Установить навык и зарегистрировать MCP'), config.mcp ? '' : 'disabled')}
+    </div>`
   modal(
-    'MCP-сервер',
-    `<p>Для клиента с поддержкой stdio нужен Node.js 22+. Оставьте DevHarbor открытым. Настройка проектов и управление сервисами запрашивают подтверждение здесь.</p>
- <label>Конфигурация JSON${area('json', json({ mcpServers: { devharbor: command } }), 8)}</label>
- <label>Codex / config.toml${area('toml', '[mcp_servers.devharbor]\ncommand = "node"\nargs = ' + JSON.stringify(command.args), 5)}</label>
- <p>Состояние / ${config.mcp ? 'Включён' : 'Отключён в настройках'}. Значения env скрыты. Команды, пути и описания доступны клиенту.</p>`,
+    tr('MCP-сервер'),
+    `<p>${config.mcp ? tr('Подключите агенту навык DevHarbor и локальный MCP через установленный CLI. Нужен Node.js 22+. Настройки сохранятся для текущего пользователя.') : tr('Сначала включите MCP в настройках.')}</p>
+    <div class="agentGrid">${client('Codex', 'connectCodex', '$devharbor', SquareTerminal)}${client('Claude Code', 'connectClaude', '/devharbor', siClaude)}</div>
+    <p id="connectState" role="status">${tr('«Подними этот проект через DevHarbor и проверь логи»')}</p>
+    <p class="hint">${tr('Агент видит пути и команды. Значения переменных скрыты. Изменения, запуск, остановка и передача логов требуют вашего подтверждения. Оставьте DevHarbor в трее.')}</p>
+    <details class="advanced"><summary>${tr('Ручная настройка и другие клиенты')}</summary><div class="advFields">
+    <label>${tr('Конфигурация JSON')}${area('json', json({ mcpServers: { devharbor: command } }), 6)}</label>
+    <label>Codex / config.toml${area('toml', '[mcp_servers.devharbor]\ncommand = "node"\nargs = ' + JSON.stringify(command.args) + '\ntool_timeout_sec = 900', 5)}</label>
+    <div class="line">${btn('copyJSON', Copy, 'JSON', 'outline')}${btn('copyToml', Copy, 'TOML', 'outline')}</div></div></details>`,
     null,
     null,
-    btn('copyJSON', Copy, 'JSON', 'outline') + btn('copyToml', Copy, 'TOML', 'outline'),
+    '',
     true,
   )
+  for (const [key, name] of [
+    ['connectCodex', 'codex'],
+    ['connectClaude', 'claude'],
+  ])
+    bind(key, async (button) => {
+      button.disabled = true
+      const status = $('#connectState')
+      status.textContent = tr('Подключение…')
+      $('.err').textContent = ''
+      try {
+        await call('connectClient', name)
+        button.innerHTML = icon(Check) + tr('Подключено')
+        status.textContent = tr('Готово. Откройте новую сессию клиента, чтобы использовать навык и MCP.')
+      } catch (e) {
+        button.disabled = false
+        status.textContent = ''
+        throw e
+      }
+    })
 }
 function settings() {
+  const lang = config.language || 'auto'
+  const systemName = config.systemLanguage === 'ru' ? 'Русский' : 'English'
   modal(
-    'Настройки',
-    `<label>Интервал обновления<select name="interval">${[3, 5, 10, 30].map((n) => `<option value="${n}" ${config.interval === n ? 'selected' : ''}>${n} с</option>`).join('')}</select></label><label class="check"><input name="mcp" type="checkbox" ${config.mcp ? 'checked' : ''}> Включить локальный MCP-сервер</label>
- <p>DevHarbor 1.0 / Конфигурация и логи</p><code>${esc(config.dir)}</code><p>Закрытие окна оставляет запущенные сервисы в работе.</p>`,
-    'Сохранить',
+    tr('Настройки'),
+    `<div class="pair"><label>${tr('Язык интерфейса')}<select name="language"><option value="auto" ${lang === 'auto' ? 'selected' : ''}>${tr('Системный /')} ${systemName}</option><option value="ru" ${lang === 'ru' ? 'selected' : ''}>Русский</option><option value="en" ${lang === 'en' ? 'selected' : ''}>English</option></select></label>
+    <label>${tr('Интервал обновления')}<select name="interval">${[3, 5, 10, 30].map((n) => `<option value="${n}" ${config.interval === n ? 'selected' : ''}>${n} ${tr('с')}</option>`).join('')}</select></label></div><label class="check"><input name="mcp" type="checkbox" ${config.mcp ? 'checked' : ''}> ${tr('Включить локальный MCP-сервер')}</label>
+ <label class="check"><input name="closeToTray" type="checkbox" ${config.closeToTray ? 'checked' : ''} ${config.trayAvailable ? '' : 'disabled'}> ${tr('Скрывать окно в трей при закрытии')}</label>
+ <p class="hint">${config.trayAvailable ? tr('Щёлкните правой кнопкой по значку DevHarbor, чтобы проверить статусы, открыть логи или выйти.') : tr('Панель быстрого доступа недоступна на этой системе.')}</p>
+ <p>${tr('DevHarbor 1.0 / Конфигурация и логи')}</p><code>${esc(config.dir)}</code><p>${tr('Закрытие окна оставляет запущенные сервисы в работе.')}</p>`,
+    tr('Сохранить'),
     async (f) => {
-      await call('settings', Number(f.interval), !!f.mcp)
+      const result = await call('settings', Number(f.interval), !!f.mcp, !!f.closeToTray, f.language)
+      if (result?.reload) {
+        dialog.close()
+        await call('reloadLanguage')
+        return false
+      }
       config = await call('init')
       p = config.projects.find((x) => x.id === p?.id)
       frame()
       await refresh()
     },
+    btn('exit', Unplug, tr('Выйти из DevHarbor'), 'soft'),
   )
 }
 async function operate(type, list) {
@@ -1327,7 +1382,7 @@ async function operate(type, list) {
     )
     setTimeout(refresh, 200)
     await request
-    toast('Команда выполнена')
+    toast(tr('Команда выполнена'))
   } finally {
     working = false
     await refresh()
@@ -1339,14 +1394,14 @@ function control(type, list) {
     const available = list.filter(
       (s) => !stateOf(s).active && !['external', 'unknown'].includes(stateOf(s).state),
     )
-    if (!available.length) return toast('Свободных сервисов для запуска нет')
+    if (!available.length) return toast(tr('Свободных сервисов для запуска нет'))
     return operate(type, available)
   }
-  if (!active.length) return toast('Нет запущенных сервисов под управлением')
-  const title = type === 'stop' ? 'Остановить' : 'Перезапустить'
+  if (!active.length) return toast(tr('Нет запущенных сервисов под управлением'))
+  const title = type === 'stop' ? tr('Остановить') : tr('Перезапустить')
   modal(
-    title + ' сервисы?',
-    `<p>${esc(p.name)} / ${active.length}</p><pre class="reason">${esc(active.map(showName).join('\n'))}</pre><p>Внешние процессы останутся в работе. Данные и тома Docker сохранятся.</p>`,
+    title + ` ${tr('сервисы?')}`,
+    `<p>${esc(p.name)} / ${active.length}</p><pre class="reason">${esc(active.map(showName).join('\n'))}</pre><p>${tr('Внешние процессы останутся в работе. Данные и тома Docker сохранятся.')}</p>`,
     title,
     () => {
       dialog.close()
@@ -1393,6 +1448,7 @@ document.addEventListener('click', async (e) => {
   const s = p?.services.find((x) => x.name === selected)
   try {
     switch (a) {
+      case 'exit':
       case 'min':
       case 'max':
       case 'quit':
@@ -1444,15 +1500,15 @@ document.addEventListener('click', async (e) => {
       }
       case 'git':
         return modal(
-          'Клонировать из Git',
+          tr('Клонировать из Git'),
           field(
             'url',
-            'Публичный HTTPS URL',
+            tr('Публичный HTTPS URL'),
             '',
             'type=url required placeholder="https://github.com/org/repo"',
           ) +
-            '<p>После выбора папки проект будет загружен в новый подкаталог. Команды репозитория не запускаются.</p>',
-          'Выбрать папку',
+            `<p>${tr('После выбора папки проект будет загружен в новый подкаталог. Команды репозитория не запускаются.')}</p>`,
+          tr('Выбрать папку'),
           async ({ url }) => {
             const dest = await call('choose')
             if (dest) await discover(await call('clone', url.trim(), dest))
@@ -1534,7 +1590,7 @@ document.addEventListener('click', async (e) => {
                   ? form().json
                   : form().toml,
         )
-        toast('Скопировано')
+        toast(tr('Скопировано'))
         return
     }
   } catch (e) {
@@ -1577,19 +1633,21 @@ document.addEventListener('keydown', (e) => {
   }
 })
 function approvalBody(req) {
+  if (req.data?.kind === 'logs')
+    return `<p>${esc(req.project)} / <strong>${esc(req.data.name)}</strong></p><p>${tr('Передать клиенту MCP последние строки логов (до')} ${req.data.lines}${tr(')? Переменные окружения и типовые токены маскируются. В тексте могут остаться личные данные и другие секреты.')}</p>`
   if (Array.isArray(req.data))
-    return `<p>${esc(req.project)} / Выбранные сервисы</p><pre class="reason">${esc(req.data.join('\n'))}</pre>`
-  return `<p>Проверьте конфигурацию проекта <b>${esc(req.data.name)}</b> перед заменой.</p><code>${esc(req.data.root)}</code>
+    return `<p>${esc(req.project)} ${tr('/ Выбранные сервисы')}</p><pre class="reason">${esc(req.data.join('\n'))}</pre>`
+  return `<p>${tr('Проверьте конфигурацию проекта')} <b>${esc(req.data.name)}</b> ${tr('перед заменой.')}</p><code>${esc(req.data.root)}</code>
  ${req.data.services
    .map(
      (
        s,
      ) => `<div class="approval"><strong>${esc(showName(s))}</strong> / ${esc(s.group)} ${s.port ? ' / :' + s.port : ''}
  <pre class="reason">${esc([s.dir, s.command, s.image, s.file, s.service, s.health, s.prepare].filter(Boolean).join('\n'))}</pre>
- ${Object.keys(s.env || {}).length ? `<small>Переменные / ${esc(Object.keys(s.env).join(', '))}</small>` : ''}</div>`,
+ ${Object.keys(s.env || {}).length ? `<small>${tr('Переменные /')} ${esc(Object.keys(s.env).join(', '))}</small>` : ''}</div>`,
    )
    .join('')}
- <details><summary>Все параметры, включая значения переменных</summary><pre class="reason">${esc(json(req.data))}</pre></details>`
+ <details><summary>${tr('Все параметры, включая значения переменных')}</summary><pre class="reason">${esc(json(req.data))}</pre></details>`
 }
 let queued = { current: null, count: 0 }
 function reviewNotice() {
@@ -1601,8 +1659,10 @@ function reviewNotice() {
   note.className = 'reviewNotice'
   note.setAttribute('role', 'status')
   note.textContent = confirmPending
-    ? 'Ещё запросов в очереди MCP / ' + remaining
-    : 'Ожидают подтверждения MCP / ' + remaining + '. Сохраните изменения или закройте эту форму.'
+    ? `${tr('Ещё запросов в очереди MCP /')} ` + remaining
+    : `${tr('Ожидают подтверждения MCP /')} ` +
+      remaining +
+      tr('. Сохраните изменения или закройте эту форму.')
   dialog.querySelector('.modhead').after(note)
 }
 function respond(allowed) {
@@ -1613,7 +1673,7 @@ function respond(allowed) {
   dialog.close()
   call('approve', key, allowed)
     .then((ok) => {
-      if (!ok) toast('Запрос MCP уже завершён', true)
+      if (!ok) toast(tr('Запрос MCP уже завершён'), true)
     })
     .catch(error)
 }
@@ -1622,9 +1682,9 @@ function showReview() {
   if (!req || dialog.open || confirmPending) return reviewNotice()
   confirmPending = req.key
   modal(
-    'Запрос MCP / ' + req.label,
+    `${tr('Запрос MCP /')} ` + req.label,
     approvalBody(req),
-    'Разрешить',
+    tr('Разрешить'),
     () => {
       respond(true)
       return false
@@ -1632,7 +1692,7 @@ function showReview() {
     '',
     true,
   )
-  dialog.querySelector('.modfoot [data-act=cancel]').textContent = 'Отклонить'
+  dialog.querySelector('.modfoot [data-act=cancel]').textContent = tr('Отклонить')
   call('reviewShown', req.key).catch(error)
 }
 function updateReviews(snapshot) {
@@ -1640,13 +1700,36 @@ function updateReviews(snapshot) {
   if (confirmPending && confirmPending !== snapshot.current?.key) {
     confirmPending = null
     dialog.close()
-    toast('Запрос MCP больше не активен')
+    toast(tr('Запрос MCP больше не активен'))
   }
   showReview()
 }
 dialog.addEventListener('close', showReview)
 window.stack.onRequest(updateReviews)
 window.addEventListener('resize', () => tabs.reveal())
+window.stack.onVisibility((visible) => {
+  sleeping = !visible
+  if (sleeping) {
+    clearTimeout(timer)
+    closeMenu()
+    tabs.cancelDrag()
+  } else if (config) refresh()
+})
+window.stack.onNotice((message) => toast(message, true))
+window.stack.onNavigate(async ({ projectId, service }) => {
+  if (dialog.open) return
+  try {
+    await init(projectId)
+    if (service && p?.services.some((s) => s.name === service)) {
+      selected = service
+      const target = p.services.find((s) => s.name === service)
+      if (group && group !== target.group) chooseTab(target.group || '')
+      showLogs(service)
+    }
+  } catch (e) {
+    error(e)
+  }
+})
 window.stack.onChange(() => init(p?.id))
 init()
   .then(() => call('reviewReady'))

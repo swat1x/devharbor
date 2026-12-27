@@ -1,0 +1,6 @@
+interface:
+  display_name: "DevHarbor"
+  short_description: "Set up local services and check health and logs"
+  default_prompt: "Use $devharbor to configure and start this local repository, then check service health and diagnose any failures."
+policy:
+  allow_implicit_invocation: true

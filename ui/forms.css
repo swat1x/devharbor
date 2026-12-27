@@ -296,6 +296,31 @@ dialog.picker {
     gap: 4px;
   }
 }
+.agentGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 13px;
+}
+.agentCard {
+  display: grid;
+  gap: 14px;
+  padding: 17px;
+  border-radius: 13px;
+  background: #ffffff05;
+  border: 1px solid var(--stroke);
+}
+.agentCard strong {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.agentCard code {
+  color: var(--mint);
+}
+#connectState {
+  font-size: 13px;
+  color: #b1e6e2;
+}
 .reviewNotice {
   color: #87efd8;
   background: #61ebcc0e;

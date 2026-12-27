@@ -1,3 +1,4 @@
+import { t as tr } from '../core/lang.mjs'
 import {
   siNuxt,
   siDocker,
@@ -17,23 +18,23 @@ import {
 } from 'simple-icons'
 import { Terminal, Layers } from 'lucide'
 export const templates = {
-  vite: ['Vite', 'React, Vue, Svelte или JS', siVite, '#b497ff', 5173, 'Frontend'],
-  next: ['Next.js', 'React с серверным рендерингом', siNextdotjs, '#f3f5ff', 3000, 'Frontend'],
-  nuxt: ['Nuxt', 'Приложение на Vue', siNuxt, '#39e2a2', 3000, 'Frontend'],
-  node: ['Node.js', 'Сценарий из package.json', siNodedotjs, '#87d970', 3000],
-  js: ['JavaScript', 'Запуск файла через Node.js', siJavascript, '#ffe371', 0],
-  python: ['Python', 'Скрипт или фоновая задача', siPython, '#82bfff', 0],
-  fastapi: ['FastAPI', 'Python API через Uvicorn', siFastapi, '#46dec7', 8000],
-  django: ['Django', 'Сервер разработки manage.py', siDjango, '#73db9c', 8000],
-  flask: ['Flask', 'Локальный веб-сервер Python', siFlask, '#e1e9fa', 5000],
-  spring: ['Spring Boot', 'Gradle или Maven', siSpring, '#83d858', 8080],
-  go: ['Go', 'Приложение с go.mod', siGo, '#51d4f5', 8080],
-  dotnet: ['.NET', 'Проект ASP.NET Core', siDotnet, '#b79aff', 5000],
-  compose: ['Docker Compose', 'Выбрать сервисы из YAML', Layers, '#72bfff', 0, 'Инфраструктура'],
-  image: ['Docker Image', 'Контейнер из образа', siDocker, '#65afff', 0, 'Инфраструктура'],
-  postgres: ['PostgreSQL', 'База данных в Docker', siPostgresql, '#70b7ff', 5432, 'Инфраструктура'],
-  redis: ['Redis', 'Кэш в Docker', siRedis, '#ff7467', 6379, 'Инфраструктура'],
-  custom: ['Своя команда', 'Любой другой процесс', Terminal, '#cfb0ff', 0],
+  vite: ['Vite', tr('React, Vue, Svelte или JS'), siVite, '#b497ff', 5173, 'Frontend'],
+  next: ['Next.js', tr('React с серверным рендерингом'), siNextdotjs, '#f3f5ff', 3000, 'Frontend'],
+  nuxt: ['Nuxt', tr('Приложение на Vue'), siNuxt, '#39e2a2', 3000, 'Frontend'],
+  node: ['Node.js', tr('Сценарий из package.json'), siNodedotjs, '#87d970', 3000],
+  js: ['JavaScript', tr('Запуск файла через Node.js'), siJavascript, '#ffe371', 0],
+  python: ['Python', tr('Скрипт или фоновая задача'), siPython, '#82bfff', 0],
+  fastapi: ['FastAPI', tr('Python API через Uvicorn'), siFastapi, '#46dec7', 8000],
+  django: ['Django', tr('Сервер разработки manage.py'), siDjango, '#73db9c', 8000],
+  flask: ['Flask', tr('Локальный веб-сервер Python'), siFlask, '#e1e9fa', 5000],
+  spring: ['Spring Boot', tr('Gradle или Maven'), siSpring, '#83d858', 8080],
+  go: ['Go', tr('Приложение с go.mod'), siGo, '#51d4f5', 8080],
+  dotnet: ['.NET', tr('Проект ASP.NET Core'), siDotnet, '#b79aff', 5000],
+  compose: ['Docker Compose', tr('Выбрать сервисы из YAML'), Layers, '#72bfff', 0, tr('Инфраструктура')],
+  image: ['Docker Image', tr('Контейнер из образа'), siDocker, '#65afff', 0, tr('Инфраструктура')],
+  postgres: ['PostgreSQL', tr('База данных в Docker'), siPostgresql, '#70b7ff', 5432, tr('Инфраструктура')],
+  redis: ['Redis', tr('Кэш в Docker'), siRedis, '#ff7467', 6379, tr('Инфраструктура')],
+  custom: [tr('Своя команда'), tr('Любой другой процесс'), Terminal, '#cfb0ff', 0],
 }
 export const npmPresets = ['vite', 'nuxt', 'next', 'node']
 export const pyPresets = ['python', 'fastapi', 'django', 'flask']

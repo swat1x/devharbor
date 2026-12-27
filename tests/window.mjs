@@ -5,7 +5,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import { setTimeout as wait } from 'node:timers/promises'
 import assert from 'node:assert/strict'
-export default async function test(window, dir) {
+export default async function test(window, dir, tray) {
   const js = (code) => window.webContents.executeJavaScript(code)
   const api = (method, ...args) => js('window.stack.call(...' + JSON.stringify([method, ...args]) + ')')
   const find = (selector) => 'document.querySelector(' + JSON.stringify(selector) + ')'
@@ -233,6 +233,40 @@ export default async function test(window, dir) {
   } finally {
     await api('action', key, 'stop', ['sample'])
   }
+  assert.ok(tray)
+  assert.equal((await api('init')).closeToTray, true)
+  await api('quit')
+  assert.equal(window.isDestroyed(), false)
+  assert.equal(window.isVisible(), false)
+  await tray.refresh(true)
+  const panel = await tray.createPanel()
+  const check = (code) => panel.webContents.executeJavaScript(code)
+  for (let i = 0; i < 60 && !(await check("!!document.querySelector('[data-toggle]')")); i++) await wait(60)
+  assert.equal(await check("document.querySelectorAll('article').length"), 1)
+  await check("document.querySelector('[data-toggle]').click()")
+  assert.equal(await check("document.querySelectorAll('.service').length"), 2)
+  assert.equal(await check("document.querySelectorAll('article.grey').length"), 1)
+  assert.equal(await check('document.documentElement.scrollWidth>innerWidth'), false)
+  console.log('Tray OK: close hides the window, summary and service details are accessible')
+  await act('settings')
+  await set('language', 'en')
+  const loaded = new Promise((resolve) => window.webContents.once('did-finish-load', resolve))
+  await click('button[type=submit]')
+  await loaded
+  await until('.row')
+  assert.equal(await js('document.documentElement.lang'), 'en')
+  assert.equal(await js("document.querySelector('[data-act=startGroup]').innerText.trim()"), 'Start all')
+  assert.equal((await api('init')).language, 'en')
+  await context('.tabBox[data-group=API]')
+  assert.equal(
+    await js("document.querySelector('.context [data-choice=rename]').innerText.split('F2')[0].trim()"),
+    'Rename tab…',
+  )
+  await js("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))")
+  assert.equal(await js("document.querySelector('h1').innerText"), 'My Project')
+  assert.equal(await js("/[А-Яа-яё]/.test(document.querySelector('.tools').innerText)"), false)
+  console.log('Language OK: Russian system preference, English override and untouched project names')
+  tray.destroy()
   console.log('UI OK: templates, environment, ordering, rename, edit, MCP, launch and logs')
   app.exit(0)
 }

@@ -1,12 +1,29 @@
+import { t as tr } from './lang.mjs'
 export const stateLabels = {
-  running: 'Запущен',
-  starting: 'Запускается',
-  stopping: 'Остановка',
-  stopped: 'Остановлен',
-  external: 'Внешний',
-  unknown: 'Недоступен',
-  error: 'Ошибка',
-  legacy: 'Устарел',
+  get running() {
+    return tr('Запущен')
+  },
+  get starting() {
+    return tr('Запускается')
+  },
+  get stopping() {
+    return tr('Остановка')
+  },
+  get stopped() {
+    return tr('Остановлен')
+  },
+  get external() {
+    return tr('Внешний')
+  },
+  get unknown() {
+    return tr('Недоступен')
+  },
+  get error() {
+    return tr('Ошибка')
+  },
+  get legacy() {
+    return tr('Устарел')
+  },
 }
 export function serviceTone(s) {
   if (!s || s.state === 'stopped') return 'grey'
@@ -32,10 +49,14 @@ export function summarize(p, report) {
       port: row?.port || s.port || 0,
       tone,
       active: !!row?.active,
-      status: report?.failed ? 'Нет данных' : stateLabels[row?.state] || 'Проверка…',
+      status: report?.failed ? tr('Нет данных') : stateLabels[row?.state] || tr('Проверка…'),
       health: String(
         row?.health ||
-          (row?.bad ? 'Ошибка' : row?.state === 'running' && row.port && !row.open ? 'Порт закрыт' : ''),
+          (row?.bad
+            ? tr('Ошибка')
+            : row?.state === 'running' && row.port && !row.open
+              ? tr('Порт закрыт')
+              : ''),
       ).slice(0, 40),
     }
   })

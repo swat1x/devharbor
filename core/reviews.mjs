@@ -1,15 +1,16 @@
+import { t as tr } from './lang.mjs'
 import { randomUUID } from 'node:crypto'
 
 export function reviewFailure(code) {
   const messages = {
-    DECLINED: 'Пользователь отклонил запрос в DevHarbor.',
-    TIMEOUT: 'Время ручного подтверждения истекло. Ответ не получен.',
-    QUEUE_TIMEOUT: 'Время ожидания в очереди истекло. Запрос не был показан.',
-    WINDOW_CLOSED: 'Приложение DevHarbor закрыто до подтверждения.',
-    WINDOW_UNAVAILABLE: 'Окно DevHarbor недоступно. Откройте приложение.',
-    DISABLED: 'MCP отключён в настройках DevHarbor.',
-    CANCELLED: 'Клиент отменил запрос до подтверждения.',
-    CHANGED: 'Проект изменился за время ожидания. Заново прочитайте список проектов.',
+    DECLINED: tr('Пользователь отклонил запрос в DevHarbor.'),
+    TIMEOUT: tr('Время ручного подтверждения истекло. Ответ не получен.'),
+    QUEUE_TIMEOUT: tr('Время ожидания в очереди истекло. Запрос не был показан.'),
+    WINDOW_CLOSED: tr('Приложение DevHarbor закрыто до подтверждения.'),
+    WINDOW_UNAVAILABLE: tr('Окно DevHarbor недоступно. Откройте приложение.'),
+    DISABLED: tr('MCP отключён в настройках DevHarbor.'),
+    CANCELLED: tr('Клиент отменил запрос до подтверждения.'),
+    CHANGED: tr('Проект изменился за время ожидания. Заново прочитайте список проектов.'),
   }
   return Error('[MCP_' + code + '] ' + messages[code])
 }

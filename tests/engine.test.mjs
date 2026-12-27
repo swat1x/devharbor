@@ -90,7 +90,14 @@ test('real MCP stdio transport, approval and masked env', async (t) => {
   })
   try {
     await client.connect(transport)
-    assert.equal((await client.listTools()).tools.length, 4)
+    assert.deepEqual((await client.listTools()).tools.map((x) => x.name).sort(), [
+      'configure_project',
+      'control_services',
+      'discover_project',
+      'list_projects',
+      'project_status',
+      'service_logs',
+    ])
     const args = {
       name: 'test',
       root: e.dir,
@@ -102,11 +109,22 @@ test('real MCP stdio transport, approval and masked env', async (t) => {
     const created = await tool('configure_project', args)
     assert.ok(!created.isError, created.content[0].text)
     const projectId = JSON.parse(created.content[0].text).id
+    const paths = e.paths(e.project(projectId), { name: 'a' })
+    fs.mkdirSync(paths.dir, { recursive: true })
+    fs.writeFileSync(paths.log, 'first line\nTest value secret\nAuthorization: Bearer abc.d.123\n')
+    const logs = await tool('service_logs', { projectId, name: 'a', lines: 2 })
+    assert.ok(!logs.isError, logs.content[0].text)
+    assert.doesNotMatch(logs.content[0].text, /first line|secret|abc.d.123/)
+    assert.match(logs.content[0].text, /Test value/)
+    const suggestion = await tool('discover_project', { root: path.resolve('examples/health-lab') })
+    assert.ok(!suggestion.isError, suggestion.content[0].text)
+    assert.equal(JSON.parse(suggestion.content[0].text).project.services[0].health, '/health')
     const result = await tool('list_projects')
     assert.doesNotMatch(result.content[0].text, /secret/)
     assert.match(result.content[0].text, /\*\*\*/)
     assert.match((await tool('project_status', { projectId })).content[0].text, /stopped/)
     allow = false
+    assert.match((await tool('service_logs', { projectId, name: 'a' })).content[0].text, /MCP_DECLINED/)
     assert.ok((await tool('control_services', { projectId, operation: 'start' })).isError)
   } finally {
     await client.close()

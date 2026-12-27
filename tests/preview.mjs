@@ -5,11 +5,12 @@ import { setTimeout as wait } from 'node:timers/promises'
 
 // In-memory demo data for documentation. Never executes project commands.
 export function previewEngine() {
+  const en = process.env.DEVHARBOR_LANGUAGE?.startsWith('en')
   const root = 'C:\\Projects\\marketplace'
   const services = [
     {
       name: 'postgres',
-      description: 'PostgreSQL / Данные заказов',
+      description: en ? 'PostgreSQL / Order storage' : 'PostgreSQL / Данные заказов',
       type: 'compose',
       file: 'compose.yaml',
       service: 'postgres',
@@ -17,16 +18,26 @@ export function previewEngine() {
     },
     {
       name: 'redis',
-      description: 'Redis / Кэш каталога',
+      description: en ? 'Redis / Catalog cache' : 'Redis / Кэш каталога',
       type: 'image',
       image: 'redis:7-alpine',
       port: 6379,
     },
-    { name: 'catalog-api', description: 'Каталог товаров', type: 'spring', port: 8081 },
-    { name: 'orders-api', description: 'Оформление заказов', type: 'spring', port: 8082 },
+    {
+      name: 'catalog-api',
+      description: en ? 'Product catalog' : 'Каталог товаров',
+      type: 'spring',
+      port: 8081,
+    },
+    {
+      name: 'orders-api',
+      description: en ? 'Order processing' : 'Оформление заказов',
+      type: 'spring',
+      port: 8082,
+    },
     {
       name: 'storefront',
-      description: 'Nuxt / Витрина магазина',
+      description: en ? 'Nuxt / Customer storefront' : 'Nuxt / Витрина магазина',
       type: 'process',
       command: 'pnpm dev',
       dir: 'web',
@@ -34,7 +45,7 @@ export function previewEngine() {
     },
   ].map((s, i) => ({
     ...s,
-    group: i < 2 ? 'Инфраструктура' : i < 4 ? 'Backend' : 'Frontend',
+    group: i < 2 ? (en ? 'Infrastructure' : 'Инфраструктура') : i < 4 ? 'Backend' : 'Frontend',
     ...(s.type === 'spring'
       ? { dir: 'backend', command: 'gradlew.bat :' + s.name + ':bootRun', health: '/actuator/health' }
       : {}),
@@ -75,7 +86,7 @@ export function previewEngine() {
       ['Docker Compose', 'Docker', 'Spring Boot', 'Spring Boot', 'Nuxt'][i] +
       '  /  TCP :' +
       port +
-      ' доступен' +
+      (en ? ' open' : ' доступен') +
       (detail ? '  /  ' + detail : ''),
     time: start - 30000 + i * 2000,
   }))
@@ -93,7 +104,7 @@ export function previewEngine() {
       branchUrl: 'https://github.com/example/marketplace/tree/main',
       hasOrigin: true,
     },
-    data: { projects, interval: 5, mcp: true },
+    data: { projects, interval: 5, mcp: true, closeToTray: true, language: 'auto' },
     status: async () => ({ states, events, time: Date.now(), branch: 'main' }),
     failure: () => {
       Object.assign(states[3], { health: 'DOWN', bad: true, detail: '/actuator/health / HTTP 503 / DOWN' })
@@ -101,14 +112,17 @@ export function previewEngine() {
         time: Date.now(),
         name: 'orders-api',
         level: 'ERROR',
-        message: 'Spring Boot  /  TCP :8082 доступен  /  /actuator/health / HTTP 503 / DOWN',
+        message:
+          'Spring Boot  /  TCP :8082 ' +
+          (en ? 'open' : 'доступен') +
+          '  /  /actuator/health / HTTP 503 / DOWN',
       })
     },
   }
 }
 
-export async function capture(win, engine) {
-  const dest = path.resolve('docs/images')
+export async function capture(win, engine, tray) {
+  const dest = path.resolve('docs/images', process.env.DEVHARBOR_LANGUAGE?.startsWith('en') ? '' : 'ru')
   fs.mkdirSync(dest, { recursive: true })
   const js = (code) => win.webContents.executeJavaScript(code)
   const click = (selector) => js('document.querySelector(' + JSON.stringify(selector) + ').click()')
@@ -120,6 +134,12 @@ export async function capture(win, engine) {
   }
   await js('document.fonts.ready.then(()=>true)')
   await shot('overview')
+  await click('[data-act=tabMenu]')
+  await shot('tabs')
+  await js("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))")
+  await click('[data-act=mcp]')
+  await shot('mcp')
+  await click('[data-act=cancel]')
   await click('[data-act=repository]')
   await shot('git')
   await click('[data-act=cancel]')
@@ -133,5 +153,11 @@ export async function capture(win, engine) {
   await shot('health')
   await click('[data-act=editService]')
   await shot('service')
+  await tray.refresh(true)
+  const panel = await tray.createPanel()
+  await wait(450)
+  await panel.webContents.executeJavaScript("document.querySelector('[data-toggle]').click()")
+  await wait(800)
+  fs.writeFileSync(path.join(dest, 'tray.png'), (await panel.webContents.capturePage()).toPNG())
   app.exit(0)
 }

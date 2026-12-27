@@ -1,3 +1,4 @@
+import { t as tr } from './lang.mjs'
 import { spawn } from 'node:child_process'
 import { createConnection } from 'node:net'
 import fs from 'node:fs'
@@ -67,7 +68,7 @@ export async function probe(port, health) {
       !r.ok || ['DOWN', 'OUT_OF_SERVICE', 'UNKNOWN', 'UNHEALTHY', 'ERROR', 'FAIL', 'FAILED'].includes(value)
     res.detail = health + ' / HTTP ' + r.status + ' / ' + res.health
   } catch (e) {
-    res.health = 'Ошибка'
+    res.health = tr('Ошибка')
     res.bad = true
     res.detail = health + ' / ' + e.message
   }
@@ -186,11 +187,11 @@ export async function clone(url, parent) {
     u.hash ||
     !/^https:\/\/[^@?#\s\\]+$/.test(url)
   )
-    throw Error('Нужен публичный HTTPS URL без авторизации')
+    throw Error(tr('Нужен публичный HTTPS URL без авторизации'))
   const name = path.posix.basename(u.pathname).replace(/\.git$/, '')
-  if (!/^[a-zA-Z0-9_.-]+$/.test(name) || /^\.+$/.test(name)) throw Error('Проверьте имя репозитория')
+  if (!/^[a-zA-Z0-9_.-]+$/.test(name) || /^\.+$/.test(name)) throw Error(tr('Проверьте имя репозитория'))
   const dest = path.join(parent, name)
-  if (fs.existsSync(dest)) throw Error('Папка уже существует')
+  if (fs.existsSync(dest)) throw Error(tr('Папка уже существует'))
   await run(
     'git',
     [

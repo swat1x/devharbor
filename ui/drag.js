@@ -1,3 +1,4 @@
+import { t as tr } from '../core/lang.mjs'
 // Track pointer motion ourselves so Chromium doesn't auto-scroll the document or start an OS drag.
 let pending
 export const dragging = () => !!pending
@@ -85,15 +86,15 @@ export function wireDrag({ start, finish, error }) {
     const name = target?.dataset.group
     d.ghost.querySelector('small').textContent = d.service
       ? !target
-        ? 'Перетащите на вкладку'
+        ? tr('Перетащите на вкладку')
         : name === undefined
-          ? 'Создать вкладку'
+          ? tr('Создать вкладку')
           : name
-            ? 'Переместить в «' + name + '»'
-            : 'Убрать из вкладки'
+            ? tr('Переместить в «') + name + '»'
+            : tr('Убрать из вкладки')
       : !target
-        ? 'Изменить порядок вкладок'
-        : 'На место «' + name + '»'
+        ? tr('Изменить порядок вкладок')
+        : tr('На место «') + name + '»'
     const left = Math.min(innerWidth - d.ghost.offsetWidth - 8, e.clientX + 13)
     const top = Math.min(innerHeight - d.ghost.offsetHeight - 8, e.clientY + 15)
     d.ghost.style.transform = 'translate(' + left + 'px,' + top + 'px)'

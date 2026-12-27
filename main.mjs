@@ -3,7 +3,10 @@ import path from 'node:path'
 import fs from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { ReviewQueue, reviewFailure } from './core/reviews.mjs'
+import { StatusTray } from './tray.mjs'
+import { t as tr, getLanguage, setLanguage, systemLanguage } from './core/lang.mjs'
 import { Engine } from './core/engine.mjs'
+import { connectClient, syncAdapter } from './core/clients.mjs'
 import { write, id, win, validate } from './core/config.mjs'
 import { clone, run } from './core/system.mjs'
 import { bridge } from './core/bridge.mjs'
@@ -16,17 +19,43 @@ const preview = test && process.env.DEVHARBOR_SCREENSHOTS === '1'
 const dir = test || path.join(app.getPath('appData'), 'DevHarbor')
 app.setPath('userData', dir)
 let window,
+  tray,
+  quitting = false,
   engine,
   server,
   rendererReady = false
 const mac = process.platform === 'darwin'
 if (mac)
-  process.env.PATH += ':/usr/local/bin:/opt/homebrew/bin:/Applications/Docker.app/Contents/Resources/bin'
-function showMain() {
+  process.env.PATH += ':/usr/local/bin:/opt/homebrew/bin:/Applications/Docker.app/Contents/Resources/bin:' + path.join(app.getPath('home'),'.local','bin')
+function showMain(projectId, service) {
   if (!window || window.isDestroyed()) return
   if (window.isMinimized()) window.restore()
   window.show()
   window.focus()
+  if (projectId && rendererReady) window.webContents.send('navigate', { projectId, service })
+}
+function tryQuit() {
+  if (engine?.busy.size) {
+    showMain()
+    window.webContents.send('notice', tr('Дождитесь завершения операции'))
+    return
+  }
+  app.quit()
+}
+function setupTray() {
+  try {
+    tray = new StatusTray({
+      base,
+      engine,
+      open: showMain,
+      quit: tryQuit,
+      test: !!test,
+      language: getLanguage,
+    })
+  } catch (e) {
+    console.warn('Tray:', e.message)
+  }
+  return tray
 }
 const reviews = new ReviewQueue((snapshot) => {
   if (window && !window.isDestroyed() && !window.webContents.isDestroyed() && rendererReady)
@@ -37,7 +66,16 @@ function approve(label, p, data, signal) {
   if (!test) showMain()
   return reviews.enqueue(label, p?.name, data, signal)
 }
+function preferredLanguage() {
+  return test
+    ? process.env.DEVHARBOR_LANGUAGE || 'ru'
+    : app.getPreferredSystemLanguages()[0] || app.getSystemLocale()
+}
+function loadInterface() {
+  return window.loadFile(path.join(base, 'dist/index.html'), { query: { lang: getLanguage() } })
+}
 function createWindow() {
+  setLanguage(engine.data.language, preferredLanguage())
   const { width, height } = screen.getPrimaryDisplay().workAreaSize
   window = new BrowserWindow({
     width: test ? 1400 : Math.min(1400, width),
@@ -61,11 +99,27 @@ function createWindow() {
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   window.webContents.on('context-menu', (e) => e.preventDefault())
   window.webContents.on('will-navigate', (e) => e.preventDefault())
+  window.on('query-session-end', () => {
+    quitting = true
+  })
+  for (const name of ['hide', 'minimize', 'show', 'restore'])
+    window.on(name, () => {
+      if (rendererReady) window.webContents.send('visibility', name === 'show' || name === 'restore')
+    })
   window.on('close', (e) => {
+    if (quitting) return
+    if (tray && engine.data.closeToTray) {
+      e.preventDefault()
+      window.hide()
+      return
+    }
     if (engine.busy.size) {
       e.preventDefault()
-      dialog.showErrorBox('DevHarbor', 'Дождитесь завершения операции')
+      window.webContents.send('notice', tr('Дождитесь завершения операции'))
+      return
     }
+    quitting = true
+    tray?.destroy()
   })
   window.on('closed', () => {
     rendererReady = false
@@ -83,26 +137,31 @@ function createWindow() {
   })
   if (test) {
     window.webContents.on('console-message', (_, d) => console.log(d.message))
-    window.webContents.on('did-finish-load', async () => {
+    window.webContents.once('did-finish-load', async () => {
       try {
-        if (preview) await (await import('./tests/preview.mjs')).capture(window, engine)
-        else await (await import('./tests/window.mjs')).default(window, dir)
+        if (preview) await (await import('./tests/preview.mjs')).capture(window, engine, tray)
+        else await (await import('./tests/window.mjs')).default(window, dir, tray)
       } catch (e) {
         console.error(e)
         app.exit(1)
       }
     })
   }
-  window.loadFile(path.join(base, 'dist/index.html'))
+  loadInterface()
 }
 if (!app.requestSingleInstanceLock()) app.quit()
 else {
-  app.on('second-instance', () => {
-    if (window) {
-      window.restore()
-      window.show()
-      window.focus()
+  app.on('second-instance', () => showMain())
+  app.on('activate', () => showMain())
+  app.on('before-quit', (e) => {
+    if (!quitting && engine?.busy.size) {
+      e.preventDefault()
+      showMain()
+      window.webContents.send('notice', tr('Дождитесь завершения операции'))
+      return
     }
+    quitting = true
+    tray?.destroy()
   })
   app.on('window-all-closed', () => app.quit())
   app.on('will-quit', () => {
@@ -113,16 +172,27 @@ else {
     .whenReady()
     .then(async () => {
       if (!mac) Menu.setApplicationMenu(null)
+      if (win) app.setAppUserModelId('dev.devharbor.desktop')
       if (preview) {
         engine = (await import('./tests/preview.mjs')).previewEngine()
         createWindow()
+        setupTray()
         return
       }
       engine = new Engine(dir)
+      if (fs.existsSync(path.join(dir, 'mcp.cjs'))) {
+        try {
+          syncAdapter(base, dir)
+        } catch (e) {
+          console.warn(e.message)
+        }
+      }
       server = await bridge(engine, approve, () => {
-        if (!window.isDestroyed()) window.webContents.send('change')
+        if (window && !window.isDestroyed()) window.webContents.send('change')
+        tray?.changed()
       })
       createWindow()
+      setupTray()
     })
     .catch((e) => {
       if (test) console.error(e)
@@ -144,13 +214,13 @@ ipcMain.handle('desktop', async (event, method, ...args) => {
     case 'connectOrigin':
       return connectOrigin(engine.project(args[0]).root, args[1])
     case 'switchBranch': {
-      if (engine.busy.has(args[0])) throw Error('Дождитесь завершения операции')
+      if (engine.busy.has(args[0])) throw Error(tr('Дождитесь завершения операции'))
       return changeBranch(engine.project(args[0]).root, args[1])
     }
     case 'gitOpen': {
       const info = await gitInfo(engine.project(args[0]).root)
       const url = args[1] === 'branch' ? info.branchUrl : info.repo
-      if (!url || !url.startsWith('https://')) throw Error('Нет веб-ссылки на этот репозиторий')
+      if (!url || !url.startsWith('https://')) throw Error(tr('Нет веб-ссылки на этот репозиторий'))
       return shell.openExternal(url)
     }
     case 'scan':
@@ -178,15 +248,21 @@ ipcMain.handle('desktop', async (event, method, ...args) => {
       if (kind === 'json') {
         const services = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''))
         if (!Array.isArray(services) || !services.every((x) => typeof x?.name === 'string'))
-          throw Error('Нужен список сервисов DevHarbor')
+          throw Error(tr('Нужен список сервисов DevHarbor'))
         return validate({ root, name: 'Import', services }).services
       }
       const rel = path.relative(root, file)
       return rel.startsWith('..') ? file : rel || '.'
     }
+    case 'connectClient':
+      if (test || !engine.data.mcp) throw reviewFailure('DISABLED')
+      return connectClient(args[0], base, dir)
     case 'init':
       return {
         ...engine.data,
+        locale: getLanguage(),
+        systemLanguage: systemLanguage(preferredLanguage()),
+        trayAvailable: !!tray,
         mac,
         win,
         dir,
@@ -206,11 +282,16 @@ ipcMain.handle('desktop', async (event, method, ...args) => {
       const manifest = path.join(root, 'devharbor.json')
       if (fs.existsSync(manifest) && fs.lstatSync(manifest).isFile()) {
         try {
-          if (fs.statSync(manifest).size > 1000000) throw Error('Файл больше 1 МБ')
+          if (fs.statSync(manifest).size > 1000000) throw Error(tr('Файл больше 1 МБ'))
           const services = JSON.parse(fs.readFileSync(manifest, 'utf8').replace(/^\uFEFF/, ''))
           return { ...validate({ root, name, services }), manifest: true }
         } catch (e) {
-          return { name, root, services: [], warning: 'Не удалось прочитать devharbor.json. ' + e.message }
+          return {
+            name,
+            root,
+            services: [],
+            warning: `${tr('Не удалось прочитать devharbor.json.')} ` + e.message,
+          }
         }
       }
       const project = { name, root, services: [] }
@@ -236,22 +317,35 @@ ipcMain.handle('desktop', async (event, method, ...args) => {
         service: name,
         file,
         type: 'compose',
-        group: 'Инфраструктура',
+        group: tr('Инфраструктура'),
         description: s.image || '',
         port: Number(s.ports?.find((p) => p.published)?.published) || 0,
         env: {},
       }))
     }
-    case 'status':
-      return engine.status(...args)
+    case 'status': {
+      const result = await engine.status(...args)
+      tray?.observe(args[0], result)
+      return result
+    }
     case 'logs':
       return engine.logs(...args)
-    case 'tabs':
-      return engine.tabs(...args)
-    case 'save':
-      return engine.save(...args)
+    case 'tabs': {
+      const changed = engine.tabs(...args)
+      tray?.publish()
+      return changed
+    }
+    case 'save': {
+      const saved = await engine.save(...args)
+      tray?.changed()
+      return saved
+    }
     case 'action':
-      return engine.action(...args)
+      try {
+        return await engine.action(...args)
+      } finally {
+        tray?.changed()
+      }
     case 'reviewReady':
       rendererReady = true
       if (!test && reviews.snapshot.count) showMain()
@@ -261,14 +355,27 @@ ipcMain.handle('desktop', async (event, method, ...args) => {
     case 'approve':
       return reviews.answer(args[0], args[1])
     case 'settings': {
-      const [interval, mcp] = args
-      if (![3, 5, 10, 30].includes(interval)) throw Error('Недопустимый интервал')
+      const [interval, mcp, closeToTray = true, language = 'auto'] = args
+      if (!['auto', 'ru', 'en'].includes(language)) throw Error(tr('Неизвестный язык'))
+      if (![3, 5, 10, 30].includes(interval)) throw Error(tr('Недопустимый интервал'))
       engine.data.interval = interval
+      engine.data.closeToTray = !!closeToTray
+      engine.data.language = language
+      tray?.sync()
       engine.data.mcp = !!mcp
       if (!mcp) reviews.close('DISABLED')
       write(engine.file, engine.data)
+      const previous = getLanguage()
+      setLanguage(language, preferredLanguage())
+      if (previous !== getLanguage()) {
+        tray?.localize()
+        return { reload: true }
+      }
       return
     }
+    case 'reloadLanguage':
+      setImmediate(() => loadInterface())
+      return
     case 'copy':
       clipboard.writeText(args[0])
       return
@@ -280,7 +387,7 @@ ipcMain.handle('desktop', async (event, method, ...args) => {
     case 'open': {
       const p = engine.project(args[0]),
         s = (await engine.status(p.id)).states.find((x) => x.name === args[1])
-      if (!s?.open) throw Error('Порт закрыт')
+      if (!s?.open) throw Error(tr('Порт закрыт'))
       return shell.openExternal('http://localhost:' + Number(s.port))
     }
     case 'min':
@@ -289,6 +396,8 @@ ipcMain.handle('desktop', async (event, method, ...args) => {
     case 'max':
       window.isMaximized() ? window.unmaximize() : window.maximize()
       return
+    case 'exit':
+      return tryQuit()
     case 'quit':
       window.close()
       return

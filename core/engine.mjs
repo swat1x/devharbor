@@ -1,3 +1,4 @@
+import { t as tr } from './lang.mjs'
 import path from 'node:path'
 import fs from 'node:fs'
 import { stripVTControlCharacters } from 'node:util'
@@ -91,7 +92,7 @@ async function prepare(dir, p, s, cwd) {
   }
   if (!s.prepare || s.prepare === 'nuxt') return
   const hook = path.join(dir, 'hooks', s.prepare + '.mjs')
-  if (!fs.existsSync(hook)) throw Error('Не найден подготовительный скрипт ' + hook)
+  if (!fs.existsSync(hook)) throw Error(`${tr('Не найден подготовительный скрипт')} ` + hook)
   await run(process.execPath, [hook, p.id, s.name], {
     cwd,
     timeout: 240000,
@@ -111,6 +112,7 @@ export class Engine {
     }
     this.data.projects = this.data.projects.map(normalizeGroups)
     this.data.closeToTray ??= true
+    this.data.language ??= 'auto'
     this.events = {}
     this.busy = new Map()
     this.history = new Map()
@@ -119,7 +121,7 @@ export class Engine {
   }
   project(key) {
     const p = this.data.projects.find((x) => x.id === key)
-    if (!p) throw Error('Проект не найден')
+    if (!p) throw Error(tr('Проект не найден'))
     return p
   }
   log(p, name, message, level = 'INFO') {
@@ -160,7 +162,7 @@ export class Engine {
   }
   async save(data, key, remove = false) {
     const old = key && this.project(key)
-    if (this.busy.size) throw Error('Дождитесь завершения операции')
+    if (this.busy.size) throw Error(tr('Дождитесь завершения операции'))
     const p = remove
       ? null
       : {
@@ -172,10 +174,10 @@ export class Engine {
       this.profile(p.root) &&
       this.data.projects.some((x) => x.id !== key && this.profile(x.root) === this.profile(p.root))
     )
-      throw Error('Этот локальный профиль уже добавлен')
+      throw Error(tr('Этот локальный профиль уже добавлен'))
     if (old) {
       if (p && this.profile(old.root) && p.root !== old.root)
-        throw Error('Для смены папки создайте новый проект')
+        throw Error(tr('Для смены папки создайте новый проект'))
       const live = await this.records(old)
       for (const s of old.services) {
         const replacement = p?.services.find((x) => x.name === s.name)
@@ -186,10 +188,11 @@ export class Engine {
             (s.type === 'image' && container(old, s) !== container(p, replacement))) &&
           (live[s.name] || (s.type === 'image' && (await inspect(old, s)).running))
         )
-          throw Error('Сначала остановите ' + s.name)
+          throw Error(`${tr('Сначала остановите')} ` + s.name)
       }
     }
-    if (this.busy.size || (old && this.project(key) !== old)) throw Error('Проект изменился. Обновите список')
+    if (this.busy.size || (old && this.project(key) !== old))
+      throw Error(tr('Проект изменился. Обновите список'))
     const projects = this.data.projects.slice()
     if (old) projects.splice(projects.indexOf(old), 1, ...(p ? [p] : []))
     else projects.push(p)
@@ -256,8 +259,8 @@ export class Engine {
         const detail = [
           error,
           failure,
-          legacy ? 'Предыдущая версия профиля' : null,
-          external ? 'Порт занят внешним процессом' : null,
+          legacy ? tr('Предыдущая версия профиля') : null,
+          external ? tr('Порт занят внешним процессом') : null,
           info.detail,
           tcp.detail,
         ]
@@ -290,7 +293,7 @@ export class Engine {
           !this.busy.has(p.id)
         ) {
           row.state = 'error'
-          row.detail = 'Процесс завершился. Проверьте логи'
+          row.detail = tr('Процесс завершился. Проверьте логи')
           this.errors.set(k, row.detail)
         }
         const stamp = [row.state, health, tcp.open, bad].join(':')
@@ -306,18 +309,18 @@ export class Engine {
                   : 'Docker'
                 : s.type === 'spring'
                   ? 'Spring Boot'
-                  : 'Процесс',
+                  : tr('Процесс'),
               rec ? 'PID ' + rec.Id : null,
-              port ? 'TCP :' + port + (tcp.open ? ' доступен' : ' закрыт') : null,
+              port ? 'TCP :' + port + (tcp.open ? ` ${tr('доступен')}` : ` ${tr('закрыт')}`) : null,
               info.health ? 'Health: ' + info.health : null,
               tcp.detail,
               {
-                stopped: 'Остановлен',
-                external: 'Внешний процесс',
-                starting: 'Запускается',
-                stopping: 'Останавливается',
-                legacy: 'Старая версия',
-                error: 'Ошибка',
+                stopped: tr('Остановлен'),
+                external: tr('Внешний процесс'),
+                starting: tr('Запускается'),
+                stopping: tr('Останавливается'),
+                legacy: tr('Старая версия'),
+                error: tr('Ошибка'),
               }[row.state],
             ]
               .filter(Boolean)
@@ -344,7 +347,7 @@ export class Engine {
   async logs(key, name) {
     const p = this.project(key),
       s = p.services.find((x) => x.name === name)
-    if (!s) throw Error('Сервис не найден')
+    if (!s) throw Error(tr('Сервис не найден'))
     if (docker(s))
       return stripVTControlCharacters(
         await cli(
@@ -361,11 +364,11 @@ export class Engine {
   }
   async action(key, op, names) {
     const p = this.project(key)
-    if (this.busy.has(key)) throw Error('Проект занят')
-    if (!['start', 'stop', 'restart'].includes(op)) throw Error('Неизвестная операция')
+    if (this.busy.has(key)) throw Error(tr('Проект занят'))
+    if (!['start', 'stop', 'restart'].includes(op)) throw Error(tr('Неизвестная операция'))
     const selection = p.services.filter((s) => !names || names.includes(s.name))
     if (!selection.length || (names && selection.length !== names.length))
-      throw Error('Проверьте список сервисов')
+      throw Error(tr('Проверьте список сервисов'))
     const ops = new Map()
     this.busy.set(key, { ops })
     const errors = []
@@ -377,13 +380,13 @@ export class Engine {
           (runtime.guard && live[runtime.guard]) ||
           (runtime.version && Object.values(live).some((x) => x.Stack !== runtime.version))
         )
-          throw Error('Остановите прежний стек в исходной консоли')
+          throw Error(tr('Остановите прежний стек в исходной консоли'))
       }
       const perform = async (s, start) => {
         const k = key + '/' + s.name
         this.errors.delete(k)
         ops.set(s.name, start ? 'starting' : 'stopping')
-        this.log(p, s.name, start ? 'Запрос запуска' : 'Запрос остановки')
+        this.log(p, s.name, start ? tr('Запрос запуска') : tr('Запрос остановки'))
         try {
           if (docker(s)) await this.dockerAction(p, s, start)
           else if (start) await this.startLocal(p, s)
@@ -422,7 +425,7 @@ export class Engine {
   }
   async startLocal(p, s) {
     if ((await this.records(p))[s.name]) return
-    if ((await probe(s.port)).open) throw Error('Порт ' + s.port + ' уже занят')
+    if ((await probe(s.port)).open) throw Error(`${tr('Порт')} ` + s.port + ` ${tr('уже занят')}`)
     const cwd = path.resolve(p.root, s.dir)
     await prepare(this.dir, p, s, cwd)
     const files = this.paths(p, s)
@@ -431,7 +434,8 @@ export class Engine {
     const Id = proc.pid
     try {
       const StartTicks = (await identities([Id]))[Id]
-      if (!StartTicks || proc.exitCode !== null) throw Error('Процесс завершился при запуске. Проверьте логи')
+      if (!StartTicks || proc.exitCode !== null)
+        throw Error(tr('Процесс завершился при запуске. Проверьте логи'))
       write(files.record, { Id, StartTicks, Stack: this.profile(p.root)?.runtime?.version || 'devharbor-v1' })
     } catch (e) {
       if (proc.exitCode === null) {
@@ -446,7 +450,7 @@ export class Engine {
     proc.on('exit', (code) => {
       const k = p.id + '/' + s.name
       if (!this.busy.has(p.id) && load(files.record, null)?.Id === Id) {
-        const msg = 'Процесс завершился, код ' + code
+        const msg = `${tr('Процесс завершился, код')} ` + code
         if (code !== 0) this.errors.set(k, msg)
         this.log(p, s.name, msg, code ? 'ERROR' : 'INFO')
       }
@@ -494,6 +498,6 @@ export class Engine {
       status = await inspect(p, s)
     }
     if (!status.running || (status.health && status.health !== 'healthy'))
-      throw Error('Контейнер не готов: ' + status.detail)
+      throw Error(`${tr('Контейнер не готов:')} ` + status.detail)
   }
 }

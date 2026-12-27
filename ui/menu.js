@@ -1,3 +1,4 @@
+import { t as tr } from '../core/lang.mjs'
 import {
   createElement,
   ArrowLeft,
@@ -78,7 +79,7 @@ export function menu(items, anchor, title = '') {
   box.className = 'context'
   box.popover = 'manual'
   box.role = 'menu'
-  box.setAttribute('aria-label', title || 'Действия')
+  box.setAttribute('aria-label', title || tr('Действия'))
   const target = anchor instanceof Element ? anchor : anchor?.target
   const rect = target?.getBoundingClientRect() ?? { left: 16, bottom: 16, top: 16 }
   const point = anchor && !(anchor instanceof Element) && (anchor.clientX || anchor.clientY)
@@ -213,15 +214,15 @@ export async function textMenu(e, call) {
     [
       ...(editable
         ? [
-            ['undo', 'Отменить', false, null, mod + 'Z'],
-            ['redo', 'Повторить', false, null, mod + 'Shift+Z'],
+            ['undo', tr('Отменить'), false, null, mod + 'Z'],
+            ['redo', tr('Повторить'), false, null, mod + 'Shift+Z'],
             null,
-            ['cut', 'Вырезать', !selected || secret, null, mod + 'X'],
+            ['cut', tr('Вырезать'), !selected || secret, null, mod + 'X'],
           ]
         : []),
-      ['copy', 'Копировать', !selected || secret, null, mod + 'C'],
-      ...(editable ? [['paste', 'Вставить', false, null, mod + 'V']] : []),
-      ...(field ? [null, ['selectAll', 'Выделить всё', false, null, mod + 'A']] : []),
+      ['copy', tr('Копировать'), !selected || secret, null, mod + 'C'],
+      ...(editable ? [['paste', tr('Вставить'), false, null, mod + 'V']] : []),
+      ...(field ? [null, ['selectAll', tr('Выделить всё'), false, null, mod + 'A']] : []),
     ],
     e,
   )

@@ -2,10 +2,28 @@ import { build } from 'esbuild'
 import { Resvg } from '@resvg/resvg-js'
 import fs from 'node:fs'
 fs.mkdirSync('dist', { recursive: true })
+fs.cpSync('skills/devharbor', 'dist/skills/devharbor', { recursive: true })
 const png = new Resvg(fs.readFileSync('ui/logo.svg'), { fitTo: { mode: 'width', value: 256 } })
   .render()
   .asPng()
 fs.writeFileSync('dist/icon.png', png)
+for (const [tone, fill] of Object.entries({
+  grey: '#9aa9be',
+  green: '#50ecaa',
+  amber: '#ffbf52',
+  red: '#ff6078',
+})) {
+  const logo = fs
+    .readFileSync('ui/logo.svg', 'utf8')
+    .replace(
+      '</svg>',
+      `<circle cx="38" cy="37" r="10" stroke="#101720" stroke-width="3" fill="${fill}"/></svg>`,
+    )
+  fs.writeFileSync(
+    'dist/tray-' + tone + '.png',
+    new Resvg(logo, { fitTo: { mode: 'width', value: 64 } }).render().asPng(),
+  )
+}
 const header = Buffer.from('00000100010000000000010020000000000016000000', 'hex')
 header.writeUInt32LE(png.length, 14)
 fs.writeFileSync('dist/icon.ico', Buffer.concat([header, png]))
@@ -41,13 +59,13 @@ fs.writeFileSync(
 )
 for (const name of ['manrope', 'jetbrains-mono'])
   fs.copyFileSync('node_modules/@fontsource-variable/' + name + '/LICENSE', 'dist/' + name + '-LICENSE')
-for (const file of ['index.html', 'logo.svg']) fs.copyFileSync('ui/' + file, 'dist/' + file)
+for (const file of ['index.html', 'tray.html', 'logo.svg']) fs.copyFileSync('ui/' + file, 'dist/' + file)
 const builds = await Promise.all([
   build({
-    entryPoints: ['ui/app.js'],
+    entryPoints: ['ui/app.js', 'ui/tray.js'],
     bundle: true,
     minify: true,
-    outfile: 'dist/app.js',
+    outdir: 'dist',
     loader: { '.woff2': 'file' },
     target: 'chrome130',
   }),

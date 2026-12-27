@@ -2,9 +2,9 @@ import { packager } from '@electron/packager'
 import fs from 'node:fs'
 import path from 'node:path'
 const pkg = JSON.parse(fs.readFileSync('package.json'))
-const dir = 'build/app'
-fs.mkdirSync(dir, { recursive: true })
-for (const file of ['main.mjs', 'preload.cjs', 'core', 'dist'])
+fs.mkdirSync('build', { recursive: true })
+const dir = fs.mkdtempSync('build/package-')
+for (const file of ['main.mjs', 'tray.mjs', 'tray.cjs', 'preload.cjs', 'core', 'dist'])
   fs.cpSync(file, path.join(dir, file), { recursive: true })
 fs.writeFileSync(
   dir + '/package.json',
@@ -23,7 +23,7 @@ const result = await packager({
   dir,
   name: 'DevHarbor',
   appBundleId: 'dev.devharbor.desktop',
-  out: 'release',
+  out: process.env.DEVHARBOR_OUT || 'release',
   platform,
   arch,
   electronVersion: version,
@@ -33,4 +33,5 @@ const result = await packager({
   icon: path.resolve('dist/icon.' + (platform === 'darwin' ? 'icns' : 'ico')),
 })
 if (!result.length) throw Error('Missing output for ' + platform + ' ' + arch)
+fs.rmSync(dir, { recursive: true, force: true })
 console.log(result)
