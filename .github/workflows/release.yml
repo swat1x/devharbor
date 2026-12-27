@@ -58,7 +58,7 @@ jobs:
           - target: Windows-x64
             os: windows-2025
           - target: macOS-Apple-Silicon
-            os: macos-26
+            os: macos-15
           - target: macOS-Intel
             os: macos-26-intel
     runs-on: ${{ matrix.os }}

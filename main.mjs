@@ -26,7 +26,9 @@ let window,
   rendererReady = false
 const mac = process.platform === 'darwin'
 if (mac)
-  process.env.PATH += ':/usr/local/bin:/opt/homebrew/bin:/Applications/Docker.app/Contents/Resources/bin:' + path.join(app.getPath('home'),'.local','bin')
+  process.env.PATH +=
+    ':/usr/local/bin:/opt/homebrew/bin:/Applications/Docker.app/Contents/Resources/bin:' +
+    path.join(app.getPath('home'), '.local', 'bin')
 function showMain(projectId, service) {
   if (!window || window.isDestroyed()) return
   if (window.isMinimized()) window.restore()
@@ -97,6 +99,7 @@ function createWindow() {
     },
   })
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  window.on('system-context-menu', (e) => e.preventDefault())
   window.webContents.on('context-menu', (e) => e.preventDefault())
   window.webContents.on('will-navigate', (e) => e.preventDefault())
   window.on('query-session-end', () => {
@@ -260,6 +263,7 @@ ipcMain.handle('desktop', async (event, method, ...args) => {
     case 'init':
       return {
         ...engine.data,
+        appVersion: app.getVersion(),
         locale: getLanguage(),
         systemLanguage: systemLanguage(preferredLanguage()),
         trayAvailable: !!tray,

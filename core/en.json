@@ -260,7 +260,7 @@
   "Интервал обновления": "Refresh interval",
   "Включить локальный MCP-сервер": "Enable the local MCP server",
   "Скрывать окно в трей при закрытии": "Hide in tray when closing the window",
-  "DevHarbor 1.0 / Конфигурация и логи": "DevHarbor 1.0 / Settings and logs",
+  "Конфигурация и логи": "Settings and logs",
   "Закрытие окна оставляет запущенные сервисы в работе.": "Services keep running when the window closes.",
   "Выйти из DevHarbor": "Quit DevHarbor",
   "Команда выполнена": "Done",

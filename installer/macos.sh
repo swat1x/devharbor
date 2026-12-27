@@ -20,4 +20,6 @@ hdiutil create -quiet -ov -format UDZO -fs HFS+ -volname DevHarbor -srcfolder "$
 hdiutil verify "build/artifacts/$file.dmg"
 ditto -c -k --sequesterRsrc --keepParent "$app" "build/artifacts/$file.zip"
 unzip -tq "build/artifacts/$file.zip"
-node installer/smoke.mjs "$app/Contents/MacOS/DevHarbor"
+if [[ "${GITHUB_ACTIONS:-}" == true ]]; then
+  node installer/smoke.mjs "$app/Contents/MacOS/DevHarbor"
+fi

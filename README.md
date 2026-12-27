@@ -6,6 +6,8 @@
 <p align="center"><strong>Desktop manager for local microservices, Docker Compose and development servers</strong></p>
 
 <p align="center">
+  <a href="#download">Download</a> /
+  <a href="#service-tabs">Service tabs</a> / <a href="#tray-monitor">Tray monitor</a> /
   <a href="#quick-start">Quick start</a> /
   <a href="#add-a-project">Add a project</a> /
   <a href="#git">Git</a> / <a href="#diagnostics">Diagnostics</a> /
@@ -14,6 +16,8 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/swat1x/devharbor/actions/workflows/release.yml"><img alt="Build and release" src="https://github.com/swat1x/devharbor/actions/workflows/release.yml/badge.svg?branch=main"></a>
+  <a href="https://github.com/swat1x/devharbor/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/swat1x/devharbor?color=54dfc2&amp;labelColor=162437"></a>
   <img alt="Windows and macOS" src="https://img.shields.io/badge/desktop-Windows%20%7C%20macOS-54dfc2?style=flat-square&labelColor=162437">
   <img alt="Docker Compose v2" src="https://img.shields.io/badge/Docker-Compose%20v2-77bcff?style=flat-square&labelColor=162437">
   <img alt="Spring Boot Actuator" src="https://img.shields.io/badge/Spring%20Boot-Actuator-9bdb77?style=flat-square&labelColor=162437">
@@ -24,36 +28,44 @@
 
 Testing a checkout flow can involve starting PostgreSQL and Redis through Compose, running two Spring Boot services from separate directories, then starting a frontend. When a request fails, an open port alone tells you very little.
 
-Save each project's working directories, environment and service descriptions. Start the entire stack or a group, open the failing service's logs, and restart just that service while the database stays up.
+Save each project's working directories, environment and service descriptions. Start the entire stack or a single tab, open the failing service's logs, and restart just that service while the database stays up.
 
 ![DevHarbor showing a marketplace stack, with ports, uptime, health and events](docs/images/overview.png)
 
-*Windows screenshots use an isolated demo project. The current UI is in Russian.*
+## Download
+
+| Platform | Recommended download | Portable archive |
+| --- | --- | --- |
+| Windows x64 | [DevHarbor-Setup.exe](https://github.com/swat1x/devharbor/releases/latest/download/DevHarbor-Setup.exe) | [Windows ZIP](https://github.com/swat1x/devharbor/releases/latest/download/DevHarbor-Windows-x64.zip) |
+| macOS / Apple silicon | [Apple silicon DMG](https://github.com/swat1x/devharbor/releases/latest/download/DevHarbor-macOS-Apple-Silicon.dmg) | [Apple silicon ZIP](https://github.com/swat1x/devharbor/releases/latest/download/DevHarbor-macOS-Apple-Silicon.zip) |
+| macOS / Intel | [Intel DMG](https://github.com/swat1x/devharbor/releases/latest/download/DevHarbor-macOS-Intel.dmg) | [Intel ZIP](https://github.com/swat1x/devharbor/releases/latest/download/DevHarbor-macOS-Intel.zip) |
+
+The Windows installer runs per user, creates a Start menu shortcut and offers an optional desktop shortcut. For the ZIP, extract the entire folder before launching `DevHarbor.exe`. On macOS, open the disk image and drag DevHarbor into Applications.
+
+The Windows build has no publisher certificate. The Mac builds use ad hoc signatures without Apple notarization. Your OS may display a warning or block the application. Check the [SHA-256 manifest](https://github.com/swat1x/devharbor/releases/latest/download/SHA256SUMS.txt) for your download.
+
+The interface uses Russian for Russian system languages and English otherwise. Override it in **Settings → Interface language**. The packaged app includes its desktop runtime. Install the tools your projects use, such as Docker with Compose v2, Git, a JDK, Python or a Node.js package manager.
 
 ## Quick start
 
-Install **Node.js 22.12+** and **npm**. From the repository root, run
-
-```sh
-npm ci
-npm start
-```
-
-Docker with Compose v2 is required for containers. Git is required for cloning. Local commands use the development tools installed on your machine.
+1. Choose **Add project → Open folder**, or clone a public HTTPS Git repository.
+2. Review suggested services. Use **Import Compose** to select containers or **+ Service** to pick a preset. Check commands, ports and paths before starting unfamiliar code.
+3. Save the project. Open **Project settings** to arrange startup order. Click **Start all**.
+4. Click a port to open localhost or a service name to inspect its health, PID and configuration. Click **Show logs** in the service menu for recent output.
 
 ### Try a controlled failure without Docker
 
-1. Choose **Добавить проект → Открыть папку** (Add project → Open folder) and select [examples/health-lab](examples/health-lab).
-2. Review the service loaded from [devharbor.json](examples/health-lab/devharbor.json). Click **Создать проект** (Create project), then **Запустить все** (Start all). No manual configuration is required.
-3. Click `:18761` and select **Имитировать сбой** (Simulate failure) in the browser.
+1. With Node.js installed, choose **Add project → Open folder** and select [examples/health-lab](examples/health-lab).
+2. Review the service loaded from [devharbor.json](examples/health-lab/devharbor.json). Click **Create project**, then **Start all**. No manual configuration is required.
+3. Click `:18761` and select **Simulate failure** in the browser.
 4. Refresh with `Ctrl+R` or `Cmd+R`. The process is running and the port is open, but `/health` returns `503 DOWN`. Click the service name to inspect it.
-5. Click **Восстановить сервис** (Restore service) in the browser. Health returns to `UP` with the same PID. Stop the example from DevHarbor.
+5. Click **Restore service** in the browser. Health returns to `UP` with the same PID. Stop the example from DevHarbor.
 
 ## Add a project
 
 Open a local directory or clone a public HTTPS repository. DevHarbor looks for application entry points, package scripts, build files and Compose YAML. Review the suggested services, deselect anything you do not need, and save. No commands run during discovery.
 
-- **Start from a preset.** Choose **+ Сервис** and search by technology. DevHarbor suggests a command, working directory and port. Adjust these before the first launch.
+- **Start from a preset.** Choose **+ Service** and search by technology. DevHarbor suggests a command, working directory and port. Adjust these before the first launch.
 - **Bring a Compose stack.** Select a YAML file, review the services and check only the ones you want. A matching name keeps its existing definition.
 - **Edit visually.** Right-click a service to rename, edit, duplicate or restart it. Right-click a project to open its folder, copy its path or change settings. Use the arrows in project settings to reorder services. Environment variables have separate name and value fields.
 - **Share a setup.** A project can include a [devharbor.json](examples/health-lab/devharbor.json) array in its root. DevHarbor reads it when adding the project and saves a local copy. Keep credentials out of shared files.
@@ -80,6 +92,34 @@ On macOS, use `./gradlew :orders-api:bootRun`. Leave the HTTP path empty if Actu
 
 DevHarbor starts containers first and waits up to 120 seconds for Compose readiness. Infrastructure errors prevent local commands from starting. Commands launch in list order without waiting for each preceding HTTP endpoint. Shutdown runs in reverse order. Closing the window leaves services running.
 
+## Service tabs
+
+**All** always includes every service. Click **+ Tab**, give it a name and select services. A service can belong to one named tab or remain unassigned.
+
+- Drag a row by the grip onto a tab. Drop it on **All** to remove its assignment, or on **+ Tab** to create a destination.
+- Prefer clicking? Use the **Tab** column, or right-click a service and choose **Move to tab**.
+- Open a tab's arrow menu or right-click the tab to choose services in bulk, rename the tab, run its services or delete it. Deleting a tab keeps every service.
+- Drag tabs to reorder them. The sliders beside **+ Tab** open the full list, including empty tabs. Tab order is independent of startup order.
+
+![Tab menu with service selection, rename, start, stop and reorder actions](docs/images/tabs.png)
+
+## Tray monitor
+
+<img src="docs/images/tray.png" width="320" align="right" alt="Expanded DevHarbor tray panel showing an unhealthy API">
+
+By default, the close button hides the window. Right-click the tray icon on Windows or click the macOS menu bar icon to check every project. Expand a project to see services, ports and health. Click a service to jump to its logs.
+
+| Indicator | Project state |
+| --- | --- |
+| Green | Every service is ready |
+| Yellow | Partial availability, startup or another warning |
+| Red | Every service reports a problem |
+| Gray | All stopped or no services configured |
+
+Use **Quit** to stop background monitoring and the MCP connection. Managed services keep running. To stop them, use **Stop all** before quitting. Change close behavior in **Settings**.
+
+<br clear="right">
+
 ## Git
 
 Click the branch beside the project path to see the last commit, upstream, working tree status and local branches. Open or copy the repository URL. GitHub, GitLab and Bitbucket remotes can also provide direct branch links. If no origin exists, attach an HTTPS repository without pushing local files. Switching local branches requires confirmation and a clean working tree.
@@ -97,24 +137,42 @@ Click the branch beside the project path to see the last commit, upstream, worki
 - **Health** comes from Docker or a local HTTP GET. Built-in Docker health takes precedence. A dash means no result is available.
 - **Logs** show state changes across the project. Select a service to read recent stdout, stderr or Docker logs.
 
-Use `Ctrl+K` to search and `Ctrl+R` to refresh. Use `Cmd` on macOS. Search filters visible rows. Group controls apply to the entire selected group.
+Use `Ctrl+K` to search and `Ctrl+R` to refresh. Use `Cmd` on macOS. Search filters visible rows. Start and stop buttons apply to the entire selected tab.
 
 ## MCP
 
-Open **MCP-сервер** and copy the JSON or TOML configuration into a Model Context Protocol client with stdio support. The client needs `node` on its PATH. Keep DevHarbor open.
+Open **MCP server** and click **Connect** for your client. This installs the [DevHarbor skill](skills/devharbor/SKILL.md) and registers the local stdio server in that client's user configuration. Install Node.js 22.12+ and the relevant CLI first. Start a new client session in your repository. Keep DevHarbor open or in the tray.
 
-> Inspect the marketplace project. Which services accept TCP connections but fail their health checks? Suggest missing Actuator settings and wait for approval.
+| Client | Example |
+| --- | --- |
+| [Codex](https://developers.openai.com/codex/skills/) | `$devharbor Set up this repository, start the stack and check health.` |
+| [Claude Code](https://code.claude.com/docs/en/skills) | `/devharbor Start this project and check the API logs.` |
+
+You can also ask in plain language. The skill matches the repository root, reuses an existing project or prepares a new one, then checks the result through MCP.
+
+![MCP connections for Codex and Claude Code](docs/images/mcp.png)
 
 | Tool | Purpose | Desktop approval |
 | --- | --- | --- |
 | `list_projects` | Read configurations with masked env values | No |
+| `discover_project` | Suggest a project from local manifests, Compose and entry points | No |
 | `project_status` | Check states, ports and PIDs | No |
 | `configure_project` | Create a project or replace its full configuration | Required |
 | `control_services` | Start, stop or restart selected services | Required |
+| `service_logs` | Share a limited log excerpt for a single service | Required |
+
+If a form is open, requests wait until you save or close it. Confirmations appear one at a time. See [MCP setup, data access and error codes](docs/MCP.md) for other clients and troubleshooting.
 
 Connected clients can see paths, descriptions and commands. Keep secrets out of command strings. The adapter uses a local named pipe or Unix socket with a session token. Disable MCP in Settings when you do not need it.
 
 ## Local data and development
+
+For a source build, install **Node.js 22.12+** and npm. From the repository root, run
+
+```sh
+npm ci
+npm start
+```
 
 Settings live under `%APPDATA%\DevHarbor` on Windows and `~/Library/Application Support/DevHarbor` on macOS. Environment values in `projects.json` are plaintext. Process records and logs go in `runtime/`. Review Compose files and commands before importing or running unfamiliar projects.
 
@@ -131,4 +189,6 @@ Set `DEVHARBOR_DOCKER=1` before `npm test` for the optional Docker integration t
 
 See the [UI](ui), [service engine](core/engine.mjs), [MCP adapter](mcp.mjs) and [Electron entry point](main.mjs).
 
-**Platform status.** Tested on Windows x64. Intel and Apple Silicon macOS builds are supported by the packager, but have not been run on a Mac.
+[GitHub Actions](.github/workflows/release.yml) checks Windows, both Mac architectures and Docker on Linux. A matching version tag such as `v1.0.0` publishes the verified installers, archives and checksums. See [release instructions](docs/RELEASING.md).
+
+Screenshots use a demo project in an isolated profile.

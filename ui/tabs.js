@@ -1,5 +1,5 @@
 import { t as tr } from '../core/lang.mjs'
-import { ChevronDown, ChevronUp, ListChecks, Pencil, Plus, Trash2, Search, Layers, ArrowRight } from 'lucide'
+import { ChevronDown, ChevronUp, ListChecks, Pencil, Plus, Trash2, Search, Layers } from 'lucide'
 import { groupsOf, checkTabName } from '../core/groups.mjs'
 import { menu } from './menu.js'
 import { wireDrag } from './drag.js'

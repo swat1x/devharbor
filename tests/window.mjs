@@ -160,6 +160,31 @@ export default async function test(window, dir, tray) {
   assert.equal((await api('init')).projects[0].services.find((s) => s.name === 'sample').group, 'Tools')
   await drag('.tabBox[data-group=Tools] [role=tab]', '.tabBox[data-group=API]')
   assert.deepEqual((await api('init')).projects[0].groups, ['Tools', 'API'])
+  const savedProject = (await api('init')).projects[0]
+  const longList = Array.from({ length: 40 }, (_, i) => ({
+    name: 'worker-' + i,
+    group: 'API',
+    command: 'echo worker',
+    type: 'process',
+  }))
+  await api('save', { ...savedProject, services: longList }, key)
+  await act('project')
+  await until('.row[data-name=worker-39]')
+  await js(
+    "document.querySelector('#rows').scrollTop=document.querySelector('[data-name=worker-20]').offsetTop-document.querySelector('[data-name=worker-2]').offsetTop",
+  )
+  const position = () =>
+    js(
+      "[document.querySelector('#rows').scrollTop,document.querySelector('#tabs').scrollLeft,document.documentElement.scrollTop,document.documentElement.scrollWidth>innerWidth]",
+    )
+  const before = await position()
+  assert.ok(before[0] > 100 && !before[3])
+  await drag('.row[data-name=worker-20] .grip', '.tabBox[data-group=Tools]')
+  assert.deepEqual(await position(), before)
+  assert.equal((await api('init')).projects[0].services[20].group, 'Tools')
+  await api('save', savedProject, key)
+  await act('project')
+  await until('.row[data-name=sample]')
   await act('manageTabs')
   await click('[data-act=tabDelete][data-index="0"]')
   await click('button[type=submit]')

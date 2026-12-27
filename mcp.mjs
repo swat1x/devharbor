@@ -6,10 +6,18 @@ import { readFileSync } from 'node:fs'
 import { suggestProject } from './agent/discover.mjs'
 import { setLanguage } from './core/lang.mjs'
 
-const server = new McpServer({ name: 'devharbor', version: '1.0.0' })
+import pkg from './package.json' with { type: 'json' }
+const server = new McpServer({ name: 'devharbor', version: pkg.version })
 function request(tool, args, signal) {
   return new Promise((ok, fail) => {
-    const { pipe, token } = JSON.parse(readFileSync(process.argv[2], 'utf8'))
+    let connection
+    try {
+      connection = JSON.parse(readFileSync(process.argv[2], 'utf8'))
+    } catch {
+      throw Error('[MCP_CONNECTION] Start DevHarbor and check the path to bridge.json.')
+    }
+    const { pipe, token } = connection
+    if (!pipe || !token) throw Error('[MCP_CONNECTION] Check the connection in the MCP panel.')
     const socket = createConnection(pipe, () => socket.write(JSON.stringify({ token, tool, args }) + '\n'))
     const cancel = () => socket.destroy(Error('[MCP_CANCELLED] Request cancelled.'))
     socket.on('close', () => signal?.removeEventListener('abort', cancel))
@@ -17,9 +25,15 @@ function request(tool, args, signal) {
     if (signal?.aborted) cancel()
     let response = ''
     socket.setEncoding('utf8')
-    socket.setTimeout(900000, () => socket.destroy(Error('Timeout')))
+    socket.setTimeout(900000, () =>
+      socket.destroy(Error('[MCP_CONNECTION_TIMEOUT] DevHarbor did not respond.')),
+    )
     socket.on('data', (d) => (response += d))
-    socket.on('error', fail)
+    socket.on('error', (e) => {
+      if (['ENOENT', 'ECONNREFUSED', 'ECONNRESET', 'EPIPE'].includes(e.code))
+        fail(Error('[MCP_CONNECTION_CLOSED] Open DevHarbor and check MCP settings.'))
+      else fail(e)
+    })
     socket.on('end', () => {
       try {
         if (!response) throw Error('[MCP_CONNECTION_CLOSED] DevHarbor closed the connection before replying.')

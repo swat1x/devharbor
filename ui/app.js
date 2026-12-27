@@ -136,6 +136,7 @@ function wave() {
   return `<svg class="wave" viewBox="0 0 230 280" fill="none"><defs><linearGradient id="ink"><stop stop-color="#298bf5"/><stop offset=".46" stop-color="#32cde0"/><stop offset="1" stop-color="#60f5bb"/></linearGradient></defs>${lines}</svg>`
 }
 function frame() {
+  const projectScroll = $('.projects')?.scrollTop || 0
   const docker = p?.services.some((s) => ['compose', 'image'].includes(s.type))
   const issue = report?.states.some(
     (r, i) => ['compose', 'image'].includes(p.services[i]?.type) && r.state === 'unknown',
@@ -144,7 +145,7 @@ function frame() {
     `<div class="brand ${config.mac ? 'mac' : ''}"><img width="29" src="logo.svg">DevHarbor</div>
  <div class="push"></div>
  ${docker ? `<div class="engine" title="${tr('Статус Docker по запросам проекта')}">${icon(siDocker, 21)} Docker <i class="dot ${issue ? 'red' : !report ? 'grey' : ''}"></i></div><i class="sep"></i>` : ''}
- <span class="sync">${report ? `${tr('Обновлено в')} ` + fmt(report.time) : 'DevHarbor / 1.0'}</span>
+ <span class="sync">${report ? `${tr('Обновлено в')} ` + fmt(report.time) : 'DevHarbor / ' + esc(config.appVersion)}</span>
  ${btn('refresh', RefreshCw, '', 'refresh', tr('Обновить (Ctrl+R)'))}
  ${config.mac ? '' : `<div class="window">${btn('min', Minus, '', '', tr('Свернуть'))}${btn('max', Square, '', '', tr('Развернуть'))}${btn('quit', X, '', '', config.trayAvailable && config.closeToTray ? tr('Свернуть в трей') : tr('Закрыть'))}</div>`}`
   $('aside').innerHTML =
@@ -166,6 +167,7 @@ function frame() {
  <div class="art">${wave()}</div>
  <div class="bottom">${btn('mcp', siModelcontextprotocol, `${tr('MCP-сервер')} <i class="dot ${config.mcp ? '' : 'grey'}"></i>`, '', tr('Настройка MCP'))}
  ${btn('settings', Settings, tr('Настройки'))}</div>`
+  $('.projects').scrollTop = projectScroll
 }
 function layout() {
   frame()
@@ -1220,6 +1222,7 @@ const tabs = tabTools({
     config.projects = config.projects.map((item) => (item.id === key ? updated : item))
     if (p.id !== key) return
     p = updated
+    if (next && !p.services.some((s) => s.name === selected && s.group === next)) selected = ''
     chooseTab(next)
     if (message) toast(message)
   },
@@ -1280,7 +1283,7 @@ function detail(s) {
     `<div class="details">${[
       [tr('Назначение'), s.description?.replaceAll('\u00b7', '/')],
       [tr('Состояние'), states[r.state]],
-      [tr('Проверка'), r.health],
+      [tr('Готовность'), r.health],
       [tr('Порт'), r.port ? ':' + r.port + (r.open ? ` ${tr('/ открыт')}` : ` ${tr('/ закрыт')}`) : null],
       ['PID', r.pid],
       [
@@ -1351,7 +1354,7 @@ function settings() {
     <label>${tr('Интервал обновления')}<select name="interval">${[3, 5, 10, 30].map((n) => `<option value="${n}" ${config.interval === n ? 'selected' : ''}>${n} ${tr('с')}</option>`).join('')}</select></label></div><label class="check"><input name="mcp" type="checkbox" ${config.mcp ? 'checked' : ''}> ${tr('Включить локальный MCP-сервер')}</label>
  <label class="check"><input name="closeToTray" type="checkbox" ${config.closeToTray ? 'checked' : ''} ${config.trayAvailable ? '' : 'disabled'}> ${tr('Скрывать окно в трей при закрытии')}</label>
  <p class="hint">${config.trayAvailable ? tr('Щёлкните правой кнопкой по значку DevHarbor, чтобы проверить статусы, открыть логи или выйти.') : tr('Панель быстрого доступа недоступна на этой системе.')}</p>
- <p>${tr('DevHarbor 1.0 / Конфигурация и логи')}</p><code>${esc(config.dir)}</code><p>${tr('Закрытие окна оставляет запущенные сервисы в работе.')}</p>`,
+ <p>DevHarbor ${esc(config.appVersion)} / ${tr('Конфигурация и логи')}</p><code>${esc(config.dir)}</code><p>${tr('Закрытие окна оставляет запущенные сервисы в работе.')}</p>`,
     tr('Сохранить'),
     async (f) => {
       const result = await call('settings', Number(f.interval), !!f.mcp, !!f.closeToTray, f.language)
@@ -1716,8 +1719,20 @@ window.stack.onVisibility((visible) => {
   } else if (config) refresh()
 })
 window.stack.onNotice((message) => toast(message, true))
-window.stack.onNavigate(async ({ projectId, service }) => {
-  if (dialog.open) return
+let nextNavigation,
+  pendingSync = false
+async function navigate() {
+  if (dialog.open || queued.current) return
+  if (!nextNavigation) {
+    if (pendingSync) {
+      pendingSync = false
+      await init(p?.id)
+    }
+    return
+  }
+  const { projectId, service } = nextNavigation
+  nextNavigation = null
+  pendingSync = false
   try {
     await init(projectId)
     if (service && p?.services.some((s) => s.name === service)) {
@@ -1729,8 +1744,16 @@ window.stack.onNavigate(async ({ projectId, service }) => {
   } catch (e) {
     error(e)
   }
+}
+window.stack.onNavigate((target) => {
+  nextNavigation = target
+  navigate().catch(error)
 })
-window.stack.onChange(() => init(p?.id))
+window.stack.onChange(() => {
+  pendingSync = true
+  navigate().catch(error)
+})
+dialog.addEventListener('close', () => navigate().catch(error))
 init()
   .then(() => call('reviewReady'))
   .then(updateReviews)
