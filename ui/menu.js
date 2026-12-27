@@ -77,7 +77,8 @@ export function menu(items, anchor, title = '') {
   closeMenu()
   const box = document.createElement('div')
   box.className = 'context'
-  box.popover = 'manual'
+  // Early system WebKit versions need a fixed-position menu inside the active dialog.
+  if (box.showPopover) box.popover = 'manual'
   box.role = 'menu'
   box.setAttribute('aria-label', title || tr('Действия'))
   const target = anchor instanceof Element ? anchor : anchor?.target
@@ -117,7 +118,7 @@ export function menu(items, anchor, title = '') {
     box.append(button)
   }
   ;(document.querySelector('dialog[open]') || document.body).append(box)
-  box.showPopover()
+  box.showPopover?.()
   const w = box.offsetWidth,
     h = box.offsetHeight
   const left = Math.max(9, Math.min(x, innerWidth - w - 9))
@@ -132,7 +133,7 @@ export function menu(items, anchor, title = '') {
   return new Promise((resolve) => {
     close = (choice) => {
       abort.abort()
-      box.hidePopover()
+      box.hidePopover?.()
       box.remove()
       close = null
       resolve(choice)
@@ -164,7 +165,9 @@ export function menu(items, anchor, title = '') {
       },
       capture,
     )
-    window.addEventListener('blur', () => close?.(), capture)
+    // Only losing the window should dismiss the menu. A closing form may
+    // release focus from its last input after the user has right-clicked again.
+    window.addEventListener('blur', () => close?.(), { signal: abort.signal })
     window.addEventListener('resize', () => close?.(), capture)
     document.addEventListener(
       'keydown',

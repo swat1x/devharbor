@@ -426,7 +426,10 @@ fn profile() -> Result<(PathBuf, PathBuf, String)> {
         Ok((
             path,
             std::env::current_dir()?,
-            std::env::var("DEVHARBOR_LANGUAGE").unwrap_or_else(|_| "ru-RU".into()),
+            std::env::var("DEVHARBOR_LANGUAGE")
+                .ok()
+                .or_else(sys_locale::get_locale)
+                .unwrap_or_else(|| "en".into()),
         ))
     }
     #[cfg(not(feature = "ui-test"))]

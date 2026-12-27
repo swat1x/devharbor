@@ -1,19 +1,19 @@
-.context,
-select::picker(select) {
+:root {
+  --menu-surface: linear-gradient(140deg, #26303de8, #151b26f7 65%);
+  --menu-shadow: inset 0 1px 0 #ffffff08, 0 18px 48px #02050875, 0 4px 12px #02050a44;
+}
+/* Keep this selector independent of ::picker, which older WebKit rejects. */
+.context {
   padding: 6px;
   color: #e6ecf5;
   border: 1px solid #ffffff20;
-  background: linear-gradient(140deg, #26303de8, #151b26f7 65%);
-  box-shadow:
-    inset 0 1px 0 #ffffff08,
-    0 18px 48px #02050875,
-    0 4px 12px #02050a44;
+  background: var(--menu-surface);
+  box-shadow: var(--menu-shadow);
   border-radius: 14px;
   backdrop-filter: blur(26px) saturate(135%);
   overscroll-behavior: contain;
-}
-.context {
   position: fixed;
+  z-index: 2100;
   inset: auto;
   margin: 0;
   min-width: 220px;
@@ -87,6 +87,14 @@ select::picker(select) {
     appearance: base-select;
   }
   select::picker(select) {
+    padding: 6px;
+    color: #e6ecf5;
+    border: 1px solid #ffffff20;
+    border-radius: 14px;
+    background: var(--menu-surface);
+    box-shadow: var(--menu-shadow);
+    backdrop-filter: blur(26px) saturate(135%);
+    overscroll-behavior: contain;
     max-height: min(350px, 50vh);
     margin-block: 4px;
   }

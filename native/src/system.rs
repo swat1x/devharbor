@@ -18,10 +18,16 @@ use tokio::{
 };
 
 pub fn program(bin: &str) -> Command {
-    let mut cmd = Command::new(bin);
+    #[cfg(not(windows))]
+    {
+        Command::new(bin)
+    }
     #[cfg(windows)]
-    cmd.creation_flags(windows_sys::Win32::System::Threading::CREATE_NO_WINDOW);
-    cmd
+    {
+        let mut cmd = Command::new(bin);
+        cmd.creation_flags(windows_sys::Win32::System::Threading::CREATE_NO_WINDOW);
+        cmd
+    }
 }
 pub fn env(cmd: &mut Command, vars: &V) {
     if let Some(vars) = vars.as_object() {

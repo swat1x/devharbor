@@ -98,6 +98,10 @@ export default async function test(host, dir) {
         ".dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:480,clientY:180}))",
     )
     await until('.context')
+    assert.match(
+      await js("getComputedStyle(document.querySelector('.context')).backgroundImage"),
+      /linear-gradient/,
+    )
   }
   const choice = (key) => click('[data-choice="' + key + '"]')
   for (const [selector, label, action] of [
@@ -105,6 +109,11 @@ export default async function test(host, dir) {
     ['.project', 'My Project', 'name'],
   ]) {
     await context(selector)
+    if (action === 'name') {
+      // WebKit can deliver the previous dialog field's blur after the next menu opens.
+      await js("document.querySelector('dialog [name=value]').dispatchEvent(new FocusEvent('blur'))")
+      assert.equal(await js("!!document.querySelector('.context [data-choice=name]')"), true)
+    }
     await choice(action)
     await until('dialog[open] [name=value]')
     await set('value', label)
