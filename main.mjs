@@ -2,6 +2,7 @@ import { app, BrowserWindow, screen, dialog, ipcMain, shell, clipboard, Menu } f
 import path from 'node:path'
 import fs from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import { ReviewQueue, reviewFailure } from './core/reviews.mjs'
 import { Engine } from './core/engine.mjs'
 import { write, id, win, validate } from './core/config.mjs'
 import { clone, run } from './core/system.mjs'
@@ -14,32 +15,28 @@ const test = !app.isPackaged && process.env.DEVHARBOR_TEST_DIR
 const preview = test && process.env.DEVHARBOR_SCREENSHOTS === '1'
 const dir = test || path.join(app.getPath('appData'), 'DevHarbor')
 app.setPath('userData', dir)
-let window, engine, server, request
+let window,
+  engine,
+  server,
+  rendererReady = false
 const mac = process.platform === 'darwin'
 if (mac)
   process.env.PATH += ':/usr/local/bin:/opt/homebrew/bin:/Applications/Docker.app/Contents/Resources/bin'
-const approve = (label, p, data) =>
-  new Promise((resolve) => {
-    if (request || !window || window.isDestroyed()) return resolve(false)
-    const key = id()
-    const timer = setTimeout(() => {
-      if (request?.key === key) {
-        request = null
-        resolve(false)
-      }
-    }, 300000)
-    request = {
-      key,
-      finish: (ok) => {
-        clearTimeout(timer)
-        request = null
-        resolve(ok)
-      },
-    }
-    window.show()
-    window.focus()
-    window.webContents.send('request', { label, key, project: p?.name, data })
-  })
+function showMain() {
+  if (!window || window.isDestroyed()) return
+  if (window.isMinimized()) window.restore()
+  window.show()
+  window.focus()
+}
+const reviews = new ReviewQueue((snapshot) => {
+  if (window && !window.isDestroyed() && !window.webContents.isDestroyed() && rendererReady)
+    window.webContents.send('request', snapshot)
+})
+function approve(label, p, data, signal) {
+  if (window?.isDestroyed()) throw reviewFailure('WINDOW_UNAVAILABLE')
+  if (!test) showMain()
+  return reviews.enqueue(label, p?.name, data, signal)
+}
 function createWindow() {
   const { width, height } = screen.getPrimaryDisplay().workAreaSize
   window = new BrowserWindow({
@@ -62,26 +59,24 @@ function createWindow() {
     },
   })
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
-  window.webContents.on('context-menu', (_, params) => {
-    if (params.isEditable)
-      Menu.buildFromTemplate([
-        { role: 'undo', label: 'Отменить' },
-        { role: 'redo', label: 'Повторить' },
-        { type: 'separator' },
-        { role: 'cut', label: 'Вырезать' },
-        { role: 'copy', label: 'Копировать' },
-        { role: 'paste', label: 'Вставить' },
-        { role: 'selectAll', label: 'Выделить всё' },
-      ]).popup({ window })
-    else if (params.selectionText)
-      Menu.buildFromTemplate([{ role: 'copy', label: 'Копировать' }]).popup({ window })
-  })
+  window.webContents.on('context-menu', (e) => e.preventDefault())
   window.webContents.on('will-navigate', (e) => e.preventDefault())
   window.on('close', (e) => {
     if (engine.busy.size) {
       e.preventDefault()
       dialog.showErrorBox('DevHarbor', 'Дождитесь завершения операции')
-    } else request?.finish(false)
+    }
+  })
+  window.on('closed', () => {
+    rendererReady = false
+    reviews.close()
+  })
+  window.webContents.on('did-start-loading', () => {
+    rendererReady = false
+  })
+  window.webContents.on('render-process-gone', () => {
+    rendererReady = false
+    reviews.close('WINDOW_UNAVAILABLE')
   })
   window.once('ready-to-show', () => {
     if (!test) window.show()
@@ -110,7 +105,10 @@ else {
     }
   })
   app.on('window-all-closed', () => app.quit())
-  app.on('will-quit', () => server?.close())
+  app.on('will-quit', () => {
+    reviews.close()
+    server?.close()
+  })
   app
     .whenReady()
     .then(async () => {
@@ -136,25 +134,11 @@ ipcMain.handle('desktop', async (event, method, ...args) => {
   if (event.sender !== window.webContents || event.senderFrame !== window.webContents.mainFrame)
     throw Error('Unknown sender')
   switch (method) {
-    case 'menu':
-      return new Promise((resolve) => {
-        let choice = null
-        const menu = Menu.buildFromTemplate(
-          args[0].map((item) =>
-            item
-              ? {
-                  label: item[1],
-                  enabled: !item[2],
-                  click: () => {
-                    choice = item[0]
-                    resolve(choice)
-                  },
-                }
-              : { type: 'separator' },
-          ),
-        )
-        menu.popup({ window, callback: () => setTimeout(() => resolve(choice), 50) })
-      })
+    case 'editCommand': {
+      const name = args[0]
+      if (['undo', 'redo', 'cut', 'copy', 'paste', 'selectAll'].includes(name)) event.sender[name]()
+      return
+    }
     case 'gitInfo':
       return preview ? engine.repo : gitInfo(engine.project(args[0]).root)
     case 'connectOrigin':
@@ -262,18 +246,26 @@ ipcMain.handle('desktop', async (event, method, ...args) => {
       return engine.status(...args)
     case 'logs':
       return engine.logs(...args)
+    case 'tabs':
+      return engine.tabs(...args)
     case 'save':
       return engine.save(...args)
     case 'action':
       return engine.action(...args)
+    case 'reviewReady':
+      rendererReady = true
+      if (!test && reviews.snapshot.count) showMain()
+      return reviews.snapshot
+    case 'reviewShown':
+      return reviews.shown(args[0])
     case 'approve':
-      if (request?.key === args[0]) request.finish(args[1])
-      return
+      return reviews.answer(args[0], args[1])
     case 'settings': {
       const [interval, mcp] = args
       if (![3, 5, 10, 30].includes(interval)) throw Error('Недопустимый интервал')
       engine.data.interval = interval
       engine.data.mcp = !!mcp
+      if (!mcp) reviews.close('DISABLED')
       write(engine.file, engine.data)
       return
     }

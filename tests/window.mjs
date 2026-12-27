@@ -1,6 +1,8 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { app, Menu, dialog } from 'electron'
+import { app, dialog } from 'electron'
+import { Client } from '@modelcontextprotocol/sdk/client/index.js'
+import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import { setTimeout as wait } from 'node:timers/promises'
 import assert from 'node:assert/strict'
 export default async function test(window, dir) {
@@ -92,31 +94,136 @@ export default async function test(window, dir) {
   await click('button[type=submit]')
   await until('dialog:not([open])')
   assert.equal(await js("document.querySelector('.name b').textContent"), 'Python API')
-  const popup = Menu.prototype.popup
-  try {
-    Menu.prototype.popup = function () {
-      this.items.find((x) => x.label?.startsWith('Переименовать')).click({}, window, {})
-    }
-    for (const [selector, label] of [
-      ['.row', 'My API'],
-      ['.project', 'My Project'],
-    ]) {
-      await js(
-        find(selector) + ".dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}))",
-      )
-      await until('dialog[open] [name=value]')
-      await set('value', label)
-      await click('button[type=submit]')
-      await until('dialog:not([open])')
-    }
-    assert.equal((await api('init')).projects[0].name, 'My Project')
-    assert.equal((await api('init')).projects[0].services[0].label, 'My API')
-  } finally {
-    Menu.prototype.popup = popup
+  const context = async (selector) => {
+    await js(
+      find(selector) +
+        ".dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:480,clientY:180}))",
+    )
+    await until('.context')
   }
+  const choice = (key) => click('[data-choice="' + key + '"]')
+  for (const [selector, label, action] of [
+    ['.row', 'My API', 'rename'],
+    ['.project', 'My Project', 'name'],
+  ]) {
+    await context(selector)
+    await choice(action)
+    await until('dialog[open] [name=value]')
+    await set('value', label)
+    await click('button[type=submit]')
+    await until('dialog:not([open])')
+  }
+  assert.equal((await api('init')).projects[0].name, 'My Project')
+  assert.equal((await api('init')).projects[0].services[0].label, 'My API')
+  // Context-specific menus, approval-free tab moves and persistence.
+  await context('.tabBox[data-group=Backend]')
+  assert.equal(await js("!!document.querySelector('.context [data-choice=folder]')"), false)
+  await choice('rename')
+  await until('[name=tabName]')
+  await set('tabName', 'API')
+  await click('button[type=submit]')
+  await until('dialog:not([open])')
+  await act('createTab')
+  await set('tabName', 'Tools')
+  await click('button[type=submit]')
+  await until('.empty [data-act=members]')
+  await act('members')
+  await click('.membership[value=sample]')
+  await click('button[type=submit]')
+  await until('dialog:not([open])')
+  assert.equal(await js("document.querySelectorAll('.row').length"), 1)
+  await context('.row')
+  await choice('move')
+  await until('[data-choice="0"]')
+  await choice('0')
+  await until('.empty [data-act=members]')
+  await click('.tabBox[data-group=""] [data-act=filter]')
+  const drag = async (selector, target) => {
+    const point = await js(
+      '(()=>{const bounds=el=>{const r=el.getBoundingClientRect();return {x:Math.floor(r.x+r.width/2),y:Math.floor(r.y+r.height/2)}};return [bounds(' +
+        find(selector) +
+        '),bounds(' +
+        find(target) +
+        ')]})()',
+    )
+    const send = (type, at, extra) => window.webContents.sendInputEvent({ type, ...at, ...extra })
+    send('mouseMove', point[0])
+    send('mouseDown', point[0], { button: 'left', clickCount: 1 })
+    await wait(55)
+    send('mouseMove', point[1], { modifiers: ['leftButtonDown'], button: 'left' })
+    await until('.dragGhost.ready')
+    send('mouseUp', point[1], { button: 'left', clickCount: 1 })
+    await wait(180)
+    assert.equal(await js("!!document.querySelector('dialog[open],.dragGhost')"), false)
+  }
+  await drag('.row[data-name=sample] .grip', '.tabBox[data-group=Tools]')
+  assert.equal((await api('init')).projects[0].services.find((s) => s.name === 'sample').group, 'Tools')
+  await drag('.tabBox[data-group=Tools] [role=tab]', '.tabBox[data-group=API]')
+  assert.deepEqual((await api('init')).projects[0].groups, ['Tools', 'API'])
+  await act('manageTabs')
+  await click('[data-act=tabDelete][data-index="0"]')
+  await click('button[type=submit]')
+  await until('dialog:not([open])')
+  assert.deepEqual((await api('init')).projects[0].groups, ['API'])
+  assert.deepEqual(
+    (await api('init')).projects[0].services.map((s) => s.group),
+    ['API', ''],
+  )
+  console.log('Tabs OK: menus, membership, pointer drags, reordering and removal')
   await act('mcp')
   assert.match(await js("document.querySelector('textarea').value"), /mcp\.cjs/)
   await act('cancel')
+  // A real stdio client connects while the user is in the middle of renaming a project.
+  const client = new Client({ name: 'ui-check', version: '1' })
+  try {
+    await client.connect(
+      new StdioClientTransport({
+        command: 'node',
+        args: [path.resolve('dist/mcp.cjs'), path.join(dir, 'bridge.json')],
+      }),
+    )
+    const project = {
+      name: 'Queue lab',
+      root,
+      services: ['web', 'db', 'api', 'cache'].map((name) => ({
+        name,
+        type: 'compose',
+        file: 'compose.yml',
+        service: name,
+      })),
+    }
+    const request = (name, args) => client.callTool({ name, arguments: args })
+    await context('.project')
+    await choice('name')
+    await until('dialog[open] [name=value]')
+    await set('value', 'Draft retained')
+    const first = request('configure_project', project)
+    await until('dialog .reviewNotice')
+    const next = request('control_services', { projectId: key, operation: 'start', names: ['sample'] })
+    await wait(180)
+    assert.equal(await value('value'), 'Draft retained')
+    assert.match(await js("document.querySelector('.reviewNotice').innerText"), /2/)
+    assert.equal((await api('init')).projects.length, 1)
+    await act('cancel')
+    await until('dialog[open] .approval')
+    assert.equal(await js("document.querySelectorAll('.approval').length"), 4)
+    await click('button[type=submit]')
+    const created = await first
+    assert.ok(!created.isError, created.content[0].text)
+    await until('dialog[open] pre.reason')
+    await act('cancel')
+    const declined = await next
+    assert.equal(declined.isError, true)
+    assert.match(declined.content[0].text, /MCP_DECLINED/)
+    const added = JSON.parse(created.content[0].text).id
+    assert.equal((await api('init')).projects.find((x) => x.id === added).services.length, 4)
+    await api('save', null, added, true)
+    console.log(
+      'MCP queue OK: retained open draft, reviewed four Compose entries, declined only second request',
+    )
+  } finally {
+    await client.close()
+  }
   await act('journal')
   await act('services')
   try {

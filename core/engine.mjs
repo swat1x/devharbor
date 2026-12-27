@@ -3,6 +3,7 @@ import fs from 'node:fs'
 import { stripVTControlCharacters } from 'node:util'
 import { createHash } from 'node:crypto'
 import { win, load, write, validate, id, initial } from './config.mjs'
+import { editTabs, normalizeGroups } from './groups.mjs'
 import { run, tail, probe, identities, launch, killTree, delay } from './system.mjs'
 
 const docker = (s) => ['compose', 'image'].includes(s.type)
@@ -108,6 +109,8 @@ export class Engine {
       this.data = defaults()
       write(this.file, this.data)
     }
+    this.data.projects = this.data.projects.map(normalizeGroups)
+    this.data.closeToTray ??= true
     this.events = {}
     this.busy = new Map()
     this.history = new Map()
@@ -147,13 +150,21 @@ export class Engine {
     )
     return Object.fromEntries(records.filter(([, r]) => starts[r.Id] === r.StartTicks))
   }
+  tabs(key, action) {
+    const old = this.project(key)
+    const next = editTabs(old, action)
+    const projects = this.data.projects.map((x) => (x === old ? next : x))
+    write(this.file, { ...this.data, projects })
+    this.data.projects = projects
+    return next
+  }
   async save(data, key, remove = false) {
     const old = key && this.project(key)
     if (this.busy.size) throw Error('Дождитесь завершения операции')
     const p = remove
       ? null
       : {
-          ...validate(data),
+          ...validate({ ...data, groups: data.groups ?? old?.groups }),
           id: key || id(),
         }
     if (
@@ -169,11 +180,11 @@ export class Engine {
       for (const s of old.services) {
         const replacement = p?.services.find((x) => x.name === s.name)
         if (
-          (live[s.name] || (s.type === 'image' && (await inspect(old, s)).running)) &&
           (!replacement ||
             s.type !== replacement.type ||
             p.root !== old.root ||
-            (s.type === 'image' && container(old, s) !== container(p, replacement)))
+            (s.type === 'image' && container(old, s) !== container(p, replacement))) &&
+          (live[s.name] || (s.type === 'image' && (await inspect(old, s)).running))
         )
           throw Error('Сначала остановите ' + s.name)
       }

@@ -3,8 +3,15 @@ import '@fontsource-variable/manrope'
 import '@fontsource-variable/jetbrains-mono'
 import './app.css'
 import './forms.css'
+import { menu, textMenu, closeMenu, menuOpen } from './menu.js'
+import { dragging } from './drag.js'
+import { tabTools } from './tabs.js'
+import { groupsOf, checkTabName } from '../core/groups.mjs'
+import { stateLabels as states } from '../core/summary.mjs'
 import {
   createElement,
+  GripVertical,
+  ListChecks,
   Play,
   Square,
   RotateCw,
@@ -85,16 +92,6 @@ const icon = (item, size = 17) =>
 const btn = (a, i, label = '', cls = '', title = '', attrs = '') =>
   `<button type="button" class="${cls} ${label ? '' : 'only'}" data-act="${a}" title="${esc(title || label)}" ${attrs}>${i ? icon(i) : ''}${label}</button>`
 const dialog = $('dialog')
-const states = {
-  running: 'Запущен',
-  starting: 'Запускается',
-  stopping: 'Остановка',
-  stopped: 'Остановлен',
-  external: 'Внешний',
-  unknown: 'Недоступен',
-  error: 'Ошибка',
-  legacy: 'Устарел',
-}
 let config,
   p,
   report,
@@ -180,10 +177,11 @@ function layout() {
  ${
    journal
      ? ''
-     : `<div class="tools"><div id="tabs"></div><div class="push"></div>
+     : `<div class="tools"><div id="tabs" role="tablist" aria-label="Вкладки сервисов"></div>
+ <div class="tabActions">${btn('createTab', Plus, 'Вкладка', 'addTab', 'Создать вкладку')}${btn('manageTabs', SlidersHorizontal, '', '', 'Управление вкладками')}</div><div class="push"></div>
  <div class="find">${btn('find', Search, '', '', 'Поиск сервиса (Ctrl+K)')}<input type="search" placeholder="Поиск" value="${esc(query)}" hidden></div>
  ${btn('newService', Plus, 'Сервис', 'outline', 'Добавить сервис')}</div>
- <section class="table glass"><div class="grid thead"><div>Сервис</div><div>Статус</div><div>Health check</div><div>Порт</div><div>Аптайм</div><div></div></div><div id="rows"></div></section>`
+ <section class="table glass"><div class="grid thead"><div>Сервис</div><div class="tabColumn">Вкладка</div><div>Статус</div><div>Health check</div><div>Порт</div><div>Аптайм</div><div></div></div><div id="rows"></div></section>`
  }
  <section class="console glass ${journal ? 'journal' : ''}"><div id="logbar"></div><div id="output"></div></section>
  <footer></footer>`
@@ -241,7 +239,8 @@ function row(s) {
     String(s.description || '').replaceAll('\u00b7', '/') ||
     { compose: 'Docker Compose', image: s.image, spring: 'Spring Boot', process: s.command }[s.type]
   return `<div class="grid row ${selected === s.name ? 'chosen' : ''}" data-name="${esc(s.name)}">
- <button class="name" data-act="detail">${tech(s)}<span><b>${esc(showName(s))}</b><small>${esc(desc)}</small></span></button>
+ <div class="serviceCell">${btn('moveTab', GripVertical, '', 'grip', 'Перетащите на вкладку или нажмите для переноса')}<button class="name" data-act="detail">${tech(s)}<span><b>${esc(showName(s))}</b><small>${esc(desc)}</small></span></button></div>
+ <div class="tabColumn"><button data-act="moveTab" class="tabChip" title="${esc(s.group || 'Без вкладки')} / Переместить во вкладку"><span>${esc(s.group || 'Без вкладки')}</span>${icon(ChevronDown, 13)}</button></div>
  <div><span class="status ${r.state || 'stopped'}" title="${esc(r.detail)}"><i class="dot"></i>${states[r.state] || 'Проверка'}</span></div>
  <div class="health ${color}" title="${esc(r.detail || 'Health check не задан')}">${r.health ? icon(HeartPulse, 16) + esc(r.health) : '<span class="muted">—</span>'}</div>
  <div>${port ? `<button class="port ${r.open ? '' : 'closed'}" data-act="${r.open ? 'port' : 'copyPort'}" title="${r.open ? 'Открыть localhost' : 'Порт не слушает / Скопировать'}${esc(r.ports?.length ? ' / ' + r.ports.join(', ') : '')}">:${port}${r.open ? icon(ArrowUpRight, 13) : ''}</button>` : '—'}</div>
@@ -255,7 +254,7 @@ function paint() {
   const busy = working || report?.busy
   const list = services()
   const all = !group || page === 'journal'
-  const tab = all ? ' все' : ' группу'
+  const tab = all ? ' все' : ' вкладку'
   for (const [a, verb, i] of [
     ['startGroup', 'Запустить', Play],
     ['stopGroup', 'Остановить', Square],
@@ -267,7 +266,7 @@ function paint() {
       !report ||
       (a === 'stopGroup'
         ? !list.some((s) => stateOf(s).active)
-        : !list.some((s) => !stateOf(s).active && stateOf(s).state !== 'external'))
+        : !list.some((s) => !stateOf(s).active && !['external', 'unknown'].includes(stateOf(s).state)))
     button.innerHTML = icon(i) + verb + tab
     button.title = verb + tab + (all ? '' : ' / ' + group)
   }
@@ -284,12 +283,8 @@ function paint() {
     ? 'Работает предыдущая версия стека. Остановите её в исходной консоли.'
     : ''
   if ($('#rows')) {
-    $('#tabs').innerHTML = ['', ...new Set(p.services.map((s) => s.group))]
-      .map(
-        (x) =>
-          `<button data-act="filter" data-group="${esc(x)}" class="${group === x ? 'active' : ''}">${esc(x || 'Все')} <span>${p.services.filter((s) => !x || s.group === x).length}</span></button>`,
-      )
-      .join('')
+    tabs.render()
+    $('.table').classList.toggle('allServices', all)
     const shown = list.filter((s) =>
       (showName(s) + ' ' + s.name + ' ' + s.description + ' ' + s.port)
         .toLowerCase()
@@ -297,7 +292,15 @@ function paint() {
     )
     $('#rows').innerHTML =
       shown.map(row).join('') ||
-      `<div class="empty">${p.services.length ? 'Ничего не найдено' : btn('newService', Plus, 'Добавить первый сервис', 'outline') + ' ' + btn('import', siDocker, 'Импорт Compose', 'outline')}</div>`
+      `<div class="empty">${
+        query
+          ? 'Ничего не найдено'
+          : group
+            ? `<p>Вкладка пока пуста</p><div>${p.services.length ? btn('members', ListChecks, 'Выбрать сервисы', 'outline') : ''}${btn('newService', Plus, 'Новый сервис', 'soft')}</div>`
+            : btn('newService', Plus, 'Добавить первый сервис', 'outline') +
+              ' ' +
+              btn('import', siDocker, 'Импорт Compose', 'outline')
+      }</div>`
   }
   const running = report?.states.filter((x) => x.active).length || 0
   const bad = report?.states.filter((x) => x.bad || ['unknown', 'error'].includes(x.state)).length || 0
@@ -358,6 +361,7 @@ async function refresh() {
     const result = await call('status', p.id)
     if (id !== version) return
     report = result
+    if (dragging() || menuOpen()) return
     frame()
     paint()
     await logs()
@@ -371,13 +375,17 @@ async function refresh() {
   }
 }
 async function init(key) {
+  closeMenu()
+  tabs.cancelDrag()
   board = null
   config = await call('init')
   p = config.projects.find((x) => x.id === (key || localStorage.project)) || config.projects[0]
   if (p) localStorage.project = p.id
   version++
   logVersion++
-  group = query = source = baseline = selected = ''
+  const saved = p && localStorage.getItem('tab/' + p.id)
+  group = saved && groupsOf(p).includes(saved) ? saved : ''
+  query = source = baseline = selected = ''
   report = null
   hideBefore = 0
   paused = expanded = collapsed = false
@@ -393,12 +401,15 @@ const area = (key, value, rows = 12) =>
   `<textarea rows="${rows}" name="${key}" spellcheck="false">${esc(value)}</textarea>`
 const form = () => Object.fromEntries(new FormData($('form')))
 function modal(title, body, ok, done, extra = '', wide = false) {
+  closeMenu()
+  tabs.cancelDrag()
   dialog.className = wide ? 'wide' : ''
   dialog.innerHTML = `<form><div class="modhead"><h2>${esc(title)}</h2>${btn('cancel', X, '', '', 'Закрыть')}</div><div class="body">${body}</div><div class="err"></div>
  <div class="modfoot">${extra}<div class="push"></div>${btn('cancel', null, ok ? 'Отмена' : 'Закрыть', 'outline')}${ok ? `<button class="primary" type="submit">${ok}</button>` : ''}</div></form>`
   formDone = done
   if (!dialog.open) dialog.showModal()
   else $('.body').scrollTop = 0
+  reviewNotice()
 }
 function cancel() {
   if (board && !dialog.querySelector('[data-act=boardAdd]') && !confirmPending) {
@@ -406,8 +417,7 @@ function cancel() {
     return
   }
   if (confirmPending) {
-    call('approve', confirmPending, false)
-    confirmPending = null
+    return respond(false)
   }
   board = null
   dialog.close()
@@ -553,7 +563,12 @@ function projectBoard() {
     async (f) => {
       const key = await call(
         'save',
-        { root: d.root, name: f.name, services: d.services.filter((s) => !d.off.has(s.name)) },
+        {
+          root: d.root,
+          name: f.name,
+          groups: d.groups,
+          services: d.services.filter((s) => !d.off.has(s.name)),
+        },
         d.id,
       )
       board = null
@@ -615,11 +630,13 @@ async function importFile() {
 function importReview(added, title) {
   const d = projectData()
   const names = new Set(d.services.map((x) => x.name.toLowerCase()))
-  const list = added.filter((s) => !names.has(s.name.toLowerCase()))
+  const list = added
+    .filter((s) => !names.has(s.name.toLowerCase()))
+    .map((s) => (!board && group ? { ...s, group } : s))
   if (!list.length) throw Error('Новых сервисов не найдено. Проверьте имена и файл.')
   modal(
     title,
-    `<p>Проверьте выбранные сервисы. Запускать их можно будет после сохранения.</p>
+    `<p>Проверьте выбранные сервисы. Запускать их можно будет после сохранения.</p>${!board && group ? '<p>Вкладка / ' + esc(group) + '</p>' : ''}
  <div class="sortList">${list.map((s, i) => `<label class="sortRow check"><input type="checkbox" class="take" checked value="${i}">${tech(s)}<span class="sortName"><b>${esc(showName(s))}</b><small>${esc(s.command || s.image || s.description || s.file)}</small></span><small>${s.port ? ':' + esc(s.port) : ''}</small></label>`).join('')}</div>`,
     'Добавить',
     async () => {
@@ -697,7 +714,7 @@ async function presetPicker() {
     item.name = availableName(item.name, d.services)
     serviceEdit(item, true)
   })
-  bindList('suggestion', (i) => serviceEdit(found[i], true))
+  bindList('suggestion', (i) => serviceEdit(!board && group ? { ...found[i], group } : found[i], true))
   const filter = $('#templateSearch')
   filter.oninput = () => {
     for (const tile of $$('.tile'))
@@ -730,16 +747,15 @@ async function serviceEdit(s, adding = false) {
     .map(([k, v]) => envRow(k, v))
     .join('')
   const isSpring = kind === 'spring'
-  const groupOptions = [
-    ...new Set(['Инфраструктура', 'Backend', 'Frontend', ...d.services.map((x) => x.group)]),
-  ]
+  const groupOptions = [...new Set([...groupsOf(d), s.group].filter(Boolean))]
   const envPassword = adding && kind === 'postgres'
   const name = adding ? s.label || s.name : showName(s)
   modal(
     adding ? 'Новый сервис' : 'Изменить сервис',
     `<div class="templateHead"><span class="tech" style="--tech:${def[3]}">${icon(def[2], 23)}</span><div><b>${esc(def[0])}</b><p>${esc(def[1])}</p></div><div class="push"></div>${adding ? btn('changeTemplate', Layers, 'Сменить шаблон', 'soft') : ''}</div>
  <div class="pair">${field('label', 'Название', name, 'required maxlength=100 placeholder="Например, Каталог товаров"')}
- <label>Группа<input list="groupNames" name="group" value="${esc(s.group)}" required><datalist id="groupNames">${options(groupOptions)}</datalist></label></div>
+ <label>Вкладка<select name="group"><option value="">Без вкладки</option>${groupOptions.map((x) => `<option value="${esc(x)}" ${s.group === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}<option value="/new/">+ Создать вкладку…</option></select></label></div>
+ <div id="tabField" hidden>${field('newTabName', 'Название вкладки', '', 'maxlength=60 placeholder="Например, Мобильные приложения"')}</div>
  ${
    isLocal
      ? pickRow(field('dir', 'Рабочая папка', s.dir || '.', 'required'), 'pickDir') +
@@ -784,7 +800,7 @@ async function serviceEdit(s, adding = false) {
         name,
         label: f.label.trim() === name ? '' : f.label.trim(),
         port: Number(f.port) || 0,
-        group: f.group,
+        group: f.group === '/new/' ? checkTabName(f.newTabName, groupsOf(d)) : f.group,
         description: f.description,
         env,
         health: f.health,
@@ -803,7 +819,9 @@ async function serviceEdit(s, adding = false) {
         projectBoard()
         return false
       }
-      await init(await call('save', { ...p, services }, p.id))
+      const key = await call('save', { ...p, services }, p.id)
+      if (group || f.group === '/new/') localStorage.setItem('tab/' + key, next.group)
+      await init(key)
       toast(adding ? 'Сервис добавлен' : 'Изменения сохранены')
     },
     adding
@@ -813,6 +831,10 @@ async function serviceEdit(s, adding = false) {
         : btn('removeService', Trash2, 'Убрать', 'danger'),
     true,
   )
+  $('[name=group]').onchange = (e) => {
+    $('#tabField').hidden = e.target.value !== '/new/'
+    if (!$('#tabField').hidden) $('[name=newTabName]').focus()
+  }
   bind('changeTemplate', presetPicker)
   bind('changeBack', () => (adding ? presetPicker() : projectBoard()))
   bind('pickCompose', async () => {
@@ -1051,22 +1073,26 @@ function removeProject(item) {
     },
   )
 }
-async function projectMenu(item) {
+async function projectMenu(item, anchor) {
   if (!item) return
-  const choice = await call('menu', [
-    ['open', 'Открыть проект'],
-    ['name', 'Переименовать…'],
-    ['config', 'Настройки проекта…'],
-    null,
-    ['folder', 'Открыть папку'],
-    ['copy', 'Копировать путь'],
-    ['repo', 'Git и ветки…'],
-    null,
-    ['add', 'Добавить сервис…'],
-    ['compose', 'Импорт Compose…'],
-    null,
-    ['remove', 'Убрать из списка…'],
-  ])
+  const choice = await menu(
+    [
+      ...(p === item ? [] : [['open', 'Открыть проект']]),
+      ['name', 'Переименовать…'],
+      ['config', 'Настройки проекта…'],
+      null,
+      ['folder', 'Открыть папку'],
+      ['copy', 'Копировать путь'],
+      ['repo', 'Git и ветки…'],
+      null,
+      ['add', 'Добавить сервис…'],
+      ['compose', 'Импорт Compose…'],
+      null,
+      ['remove', 'Убрать из списка…'],
+    ],
+    anchor,
+    item.name,
+  )
   if (!choice) return
   if (choice === 'folder') return call('folder', item.id)
   if (choice === 'copy') {
@@ -1085,37 +1111,45 @@ async function projectMenu(item) {
     return composePicker()
   }
 }
-async function serviceMenu(s) {
+async function serviceMenu(s, anchor) {
   if (!s) return
   const r = stateOf(s)
   const blocked = working || report?.busy || !report
-  const choice = await call('menu', [
-    ['details', 'Подробности'],
-    ['logs', 'Показать логи'],
-    null,
-    ...(r.active
-      ? [
-          ['restart', 'Перезапустить', blocked],
-          ['stop', 'Остановить…', blocked],
-        ]
-      : [['start', 'Запустить', blocked || ['external', 'unknown'].includes(r.state)]]),
-    ...(r.port
-      ? [
-          ['open', 'Открыть localhost:' + r.port, !r.open],
-          ['copyPort', 'Копировать порт'],
-        ]
-      : []),
-    null,
-    ['edit', 'Изменить…'],
-    ['rename', 'Переименовать…'],
-    ['clone', 'Дублировать…'],
-    ['copy', 'Копировать имя'],
-    null,
-    ['delete', 'Убрать из проекта…'],
-  ])
+  const choice = await menu(
+    [
+      ['details', 'Подробности'],
+      ['logs', 'Показать логи'],
+      null,
+      ...(r.active
+        ? [
+            ['restart', 'Перезапустить', blocked],
+            ['stop', 'Остановить…', blocked],
+          ]
+        : [['start', 'Запустить', blocked || ['external', 'unknown'].includes(r.state)]]),
+      ...(r.port
+        ? [
+            ['open', 'Открыть localhost:' + r.port, !r.open],
+            ['copyPort', 'Копировать порт'],
+          ]
+        : []),
+      null,
+      ['move', 'Переместить во вкладку…'],
+      ['edit', 'Изменить…'],
+      ['rename', 'Переименовать…'],
+      ['clone', 'Дублировать…'],
+      ['copy', 'Копировать имя'],
+      null,
+      ['delete', 'Убрать из проекта…'],
+    ],
+    anchor,
+    showName(s),
+  )
+  if (!choice) return
   selected = s.name
   board = null
   switch (choice) {
+    case 'move':
+      return tabs.moveMenu(s, anchor)
     case 'details':
       return detail(s)
     case 'logs':
@@ -1151,16 +1185,78 @@ async function serviceMenu(s) {
       return
   }
 }
+function chooseTab(name) {
+  const change = group !== name
+  group = name
+  localStorage.setItem('tab/' + p.id, name)
+  if (change) {
+    selected = query = ''
+    if ($('.find input')) $('.find input').value = ''
+    if ($('#rows')) $('#rows').scrollTop = 0
+  }
+  paint()
+}
+const tabs = tabTools({
+  project: () => p,
+  current: () => group,
+  choose: chooseTab,
+  async commit(action, next, message) {
+    const key = p.id
+    const updated = await call('tabs', key, action)
+    config.projects = config.projects.map((item) => (item.id === key ? updated : item))
+    if (p.id !== key) return
+    p = updated
+    chooseTab(next)
+    if (message) toast(message)
+  },
+  showName,
+  modal,
+  field,
+  btn,
+  esc,
+  icon,
+  tech,
+  bind,
+  bindList,
+  control,
+  error,
+  canControl: (type, list) =>
+    report &&
+    !working &&
+    !report.busy &&
+    list.some((s) =>
+      type === 'stop'
+        ? stateOf(s).active
+        : !stateOf(s).active && !['unknown', 'external'].includes(stateOf(s).state),
+    ),
+  addService: () => {
+    board = null
+    return presetPicker()
+  },
+})
 document.addEventListener('contextmenu', (e) => {
-  if (dialog.open || e.target.closest('input,textarea,pre,#output')) return
-  const row = e.target.closest('.row'),
-    project = e.target.closest('.project')
-  if (!row && !project && !e.target.closest('.heading,.table,.tools,aside')) return
   e.preventDefault()
-  if (row) return serviceMenu(p.services.find((s) => s.name === row.dataset.name)).catch(error)
-  if (project) return projectMenu(config.projects.find((x) => x.id === project.dataset.key)).catch(error)
-  if (!p) return addProject()
-  projectMenu(p).catch(error)
+  const at = (q) => e.target.closest(q)
+  if (at('.context')) return
+  closeMenu()
+  if (at('input,textarea,pre,#output,code') || String(getSelection())) return textMenu(e, call).catch(error)
+  if (dialog.open || dragging()) return
+  const row = at('.row'),
+    project = at('.project'),
+    tab = at('.tabBox')
+  if (tab) return tabs.tabMenu(tab.dataset.group, e).catch(error)
+  if (row)
+    return serviceMenu(
+      p.services.find((s) => s.name === row.dataset.name),
+      e,
+    ).catch(error)
+  if (project)
+    return projectMenu(
+      config.projects.find((x) => x.id === project.dataset.key),
+      e,
+    ).catch(error)
+  if (at('.headingName')) return projectMenu(p, e).catch(error)
+  if (at('.tools,.table')) return tabs.tabMenu(group, e).catch(error)
 })
 
 function detail(s) {
@@ -1240,7 +1336,9 @@ async function operate(type, list) {
 function control(type, list) {
   const active = list.filter((s) => stateOf(s).active)
   if (type === 'start') {
-    const available = list.filter((s) => !stateOf(s).active && stateOf(s).state !== 'external')
+    const available = list.filter(
+      (s) => !stateOf(s).active && !['external', 'unknown'].includes(stateOf(s).state),
+    )
     if (!available.length) return toast('Свободных сервисов для запуска нет')
     return operate(type, available)
   }
@@ -1270,12 +1368,14 @@ document.addEventListener('change', (e) => {
   if (e.target.id === 'source') showLogs(e.target.value)
 })
 document.addEventListener('input', (e) => {
-  if (e.target.type === 'search') {
+  if (e.target.matches('.find input')) {
     query = e.target.value
     paint()
   }
 })
 document.addEventListener('dblclick', (e) => {
+  const tab = e.target.closest('.tabBox')?.dataset.group
+  if (tab) return tabs.rename(tab)
   if (e.target.closest('h1') && p) rename(p, true)
 })
 document.addEventListener('click', async (e) => {
@@ -1314,9 +1414,17 @@ document.addEventListener('click', async (e) => {
       case 'folder':
         return await call('folder', p.id)
       case 'filter':
-        group = button.dataset.group
-        paint()
-        return
+        return chooseTab(button.dataset.group)
+      case 'createTab':
+        return tabs.members('')
+      case 'members':
+        return tabs.members(group)
+      case 'manageTabs':
+        return tabs.manage()
+      case 'tabMenu':
+        return await tabs.tabMenu(button.closest('.tabBox').dataset.group, button)
+      case 'moveTab':
+        return await tabs.moveMenu(s, button)
       case 'find': {
         const input = $('.find input')
         input.hidden = !input.hidden
@@ -1368,13 +1476,13 @@ document.addEventListener('click', async (e) => {
         board = null
         return await serviceEdit(s)
       case 'projectMenu':
-        return await projectMenu(p)
+        return await projectMenu(p, button)
       case 'repository':
         return await repository()
       case 'cancel':
         return cancel()
       case 'more':
-        return await serviceMenu(s)
+        return await serviceMenu(s, button)
       case 'detail':
         return detail(s)
       case 'start':
@@ -1434,10 +1542,27 @@ document.addEventListener('click', async (e) => {
   }
 })
 document.addEventListener('keydown', (e) => {
-  if (dialog.open) return
+  if (dialog.open || e.target.closest('input,textarea,select')) return
+  const tab = e.target.closest('.tabBox')
+  if (tab && ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) {
+    e.preventDefault()
+    const names = ['', ...groupsOf(p)]
+    const next =
+      e.key === 'Home'
+        ? 0
+        : e.key === 'End'
+          ? names.length - 1
+          : (names.indexOf(tab.dataset.group) + (e.key === 'ArrowLeft' ? -1 : 1) + names.length) %
+            names.length
+    chooseTab(names[next])
+    $('#tabs .active [role=tab]')?.focus({ preventScroll: true })
+    return
+  }
   if (e.key === 'F2' && p) {
     e.preventDefault()
     const s = p.services.find((x) => x.name === selected)
+    if (tab?.dataset.group || (!s && group)) return tabs.rename(tab?.dataset.group || group)
+    if (tab && !tab.dataset.group) return
     rename(s || p, !s)
     return
   }
@@ -1466,20 +1591,64 @@ function approvalBody(req) {
    .join('')}
  <details><summary>Все параметры, включая значения переменных</summary><pre class="reason">${esc(json(req.data))}</pre></details>`
 }
-window.stack.onRequest((req) => {
-  if (dialog.open) return call('approve', req.key, false)
+let queued = { current: null, count: 0 }
+function reviewNotice() {
+  dialog.querySelector('.reviewNotice')?.remove()
+  if (!dialog.open || !queued.current) return
+  const remaining = queued.count - (confirmPending ? 1 : 0)
+  if (remaining <= 0) return
+  const note = document.createElement('div')
+  note.className = 'reviewNotice'
+  note.setAttribute('role', 'status')
+  note.textContent = confirmPending
+    ? 'Ещё запросов в очереди MCP / ' + remaining
+    : 'Ожидают подтверждения MCP / ' + remaining + '. Сохраните изменения или закройте эту форму.'
+  dialog.querySelector('.modhead').after(note)
+}
+function respond(allowed) {
+  const key = confirmPending
+  if (!key) return
+  confirmPending = null
+  queued = { current: null, count: 0 }
+  dialog.close()
+  call('approve', key, allowed)
+    .then((ok) => {
+      if (!ok) toast('Запрос MCP уже завершён', true)
+    })
+    .catch(error)
+}
+function showReview() {
+  const req = queued.current
+  if (!req || dialog.open || confirmPending) return reviewNotice()
   confirmPending = req.key
   modal(
     'Запрос MCP / ' + req.label,
     approvalBody(req),
     'Разрешить',
-    async () => {
-      confirmPending = null
-      await call('approve', req.key, true)
+    () => {
+      respond(true)
+      return false
     },
     '',
     true,
   )
-})
+  dialog.querySelector('.modfoot [data-act=cancel]').textContent = 'Отклонить'
+  call('reviewShown', req.key).catch(error)
+}
+function updateReviews(snapshot) {
+  queued = snapshot
+  if (confirmPending && confirmPending !== snapshot.current?.key) {
+    confirmPending = null
+    dialog.close()
+    toast('Запрос MCP больше не активен')
+  }
+  showReview()
+}
+dialog.addEventListener('close', showReview)
+window.stack.onRequest(updateReviews)
+window.addEventListener('resize', () => tabs.reveal())
 window.stack.onChange(() => init(p?.id))
-init().catch(error)
+init()
+  .then(() => call('reviewReady'))
+  .then(updateReviews)
+  .catch(error)

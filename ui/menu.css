@@ -1,0 +1,122 @@
+.context,
+select::picker(select) {
+  padding: 6px;
+  color: #e6ecf5;
+  border: 1px solid #ffffff20;
+  background: linear-gradient(140deg, #26303de8, #151b26f7 65%);
+  box-shadow:
+    inset 0 1px 0 #ffffff08,
+    0 18px 48px #02050875,
+    0 4px 12px #02050a44;
+  border-radius: 14px;
+  backdrop-filter: blur(26px) saturate(135%);
+  overscroll-behavior: contain;
+}
+.context {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  min-width: 220px;
+  width: max-content;
+  max-width: min(355px, 94vw);
+  max-height: calc(100vh - 20px);
+  overflow-y: auto;
+  -webkit-app-region: no-drag;
+}
+.contextTitle {
+  font-size: 11.5px;
+  color: #a4b1c8;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  padding: 7px 11px 9px;
+}
+.contextTitle,
+.context button span {
+  text-align: left;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.context hr {
+  border: 0;
+  margin: 5px 8px;
+  border-bottom: 1px solid #ffffff13;
+}
+.context button {
+  display: flex;
+  width: 100%;
+  justify-content: flex-start;
+  font-size: 13px;
+  gap: 11px;
+  height: 34px;
+  padding: 0 11px;
+  color: #e0e6f4;
+  font-weight: 590;
+}
+.context button svg {
+  color: #a7b6c8;
+}
+.context button kbd {
+  padding-left: 18px;
+  margin-left: auto;
+  font:
+    550 11px 'Manrope Variable',
+    sans-serif;
+  color: #92a4bc;
+}
+.context button:is(:hover:enabled, .highlight) {
+  background: #65ebca1c;
+  color: var(--mint);
+}
+.context button:is(:hover:enabled, .highlight) svg {
+  color: inherit;
+}
+.context button:is([data-choice='delete'], [data-choice='remove']) {
+  color: #ff979f;
+}
+.context button:is([data-choice='delete'], [data-choice='remove']) svg {
+  color: inherit;
+}
+.context button:is([data-choice='delete'], [data-choice='remove']):is(:hover:enabled, .highlight) {
+  background: #ff657317;
+  color: #ff979f;
+}
+@supports (appearance: base-select) {
+  select,
+  select::picker(select) {
+    appearance: base-select;
+  }
+  select::picker(select) {
+    max-height: min(350px, 50vh);
+    margin-block: 4px;
+  }
+  select::picker-icon {
+    color: var(--sub);
+    flex-shrink: 0;
+  }
+  select option {
+    padding: 8px 11px;
+    border-radius: 8px;
+    min-height: 32px;
+    font-size: 13px;
+    overflow-wrap: anywhere;
+  }
+  select option:checked {
+    color: var(--mint);
+  }
+  select option:hover,
+  select option:focus {
+    background: #65ebca1c;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .context:popover-open {
+    animation: openMenu 105ms ease-out;
+  }
+  @keyframes openMenu {
+    from {
+      opacity: 0;
+      transform: translateY(-3px);
+    }
+  }
+}

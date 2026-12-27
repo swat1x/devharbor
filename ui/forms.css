@@ -296,3 +296,11 @@ dialog.picker {
     gap: 4px;
   }
 }
+.reviewNotice {
+  color: #87efd8;
+  background: #61ebcc0e;
+  border-bottom: 1px solid #61ebcc21;
+  font-size: 12.5px;
+  line-height: 1.5;
+  padding: 11px 22px;
+}

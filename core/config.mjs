@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { randomUUID } from 'node:crypto'
+import { normalizeGroups } from './groups.mjs'
 
 export const win = process.platform === 'win32'
 export const id = () => randomUUID()
@@ -46,7 +47,10 @@ export function validate(data) {
     const row = {
       name,
       type,
-      group: str(s.group) || (['compose', 'image'].includes(type) ? 'Инфраструктура' : 'Backend'),
+      group:
+        s.group === ''
+          ? ''
+          : str(s.group) || (['compose', 'image'].includes(type) ? 'Инфраструктура' : 'Backend'),
       description: str(s.description),
       port,
       health,
@@ -80,7 +84,7 @@ export function validate(data) {
     if (str(s.preset) && token.test(s.preset)) row.preset = str(s.preset)
     return row
   })
-  return { name: str(data.name), root: path.resolve(root), services }
+  return normalizeGroups({ name: str(data.name), root: path.resolve(root), groups: data.groups, services })
 }
 
 export function write(file, data) {
@@ -97,5 +101,5 @@ export function load(file, fallback) {
   }
 }
 export function initial() {
-  return { projects: [], interval: 5, mcp: true }
+  return { projects: [], interval: 5, mcp: true, closeToTray: true }
 }

@@ -1,0 +1,279 @@
+body,
+#tabs,
+#rows {
+  overscroll-behavior: contain;
+}
+button,
+img,
+svg,
+a {
+  -webkit-user-drag: none;
+}
+#tabs {
+  position: relative;
+  gap: 4px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  padding: 2px;
+}
+.tools {
+  gap: 8px;
+}
+.tabBox,
+.tabActions,
+.serviceCell,
+.memberHeader,
+.memberFilter {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.tabBox {
+  flex-shrink: 0;
+  border-radius: 9px;
+  position: relative;
+}
+#tabs .tabBox.active {
+  background: #56ecd613;
+  box-shadow: inset 0 0 0 1px #58efd32e;
+}
+#tabs .active button {
+  color: var(--mint);
+}
+#tabs .tabBox [data-act='filter'] {
+  padding-inline: 12px 4px;
+  gap: 8px;
+}
+#tabs .tabBox[data-group=''] [data-act='filter'] {
+  padding-right: 12px;
+}
+#tabs .tabBox button b,
+.tabChip span,
+.member .origin,
+.dragGhost b,
+.dragGhost small {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#tabs .tabBox button b {
+  max-width: 175px;
+  font-weight: 650;
+}
+#tabs .tabBox button.tabMore {
+  width: 23px;
+  padding: 0;
+  height: 26px;
+  margin-right: 3px;
+  color: #7e8ba0;
+}
+#tabs .active button.tabMore,
+#tabs .tabBox:hover button.tabMore {
+  color: var(--mint);
+}
+#tabs .tabMore svg {
+  width: 14px;
+}
+.tabActions {
+  flex-shrink: 0;
+  gap: 2px;
+}
+.tabActions .addTab {
+  padding: 0 10px;
+  height: 32px;
+  border: 1px dashed #ffffff26;
+  color: #b5c3d3;
+  gap: 5px;
+}
+.tabActions .addTab svg {
+  width: 15px;
+}
+.tabActions .addTab:hover:not(:disabled) {
+  border-color: #61ebcc66;
+  color: var(--mint);
+}
+.tabColumn {
+  display: none;
+  min-width: 0;
+}
+.allServices .tabColumn {
+  display: block;
+}
+.allServices .grid {
+  grid-template-columns: minmax(200px, 2.1fr) minmax(97px, 1.15fr) minmax(111px, 1.07fr) minmax(
+      92px,
+      1fr
+    ) minmax(75px, 0.8fr) minmax(61px, 0.75fr) 101px;
+}
+.tabChip {
+  padding: 0 7px;
+  gap: 5px;
+  font-size: 12px;
+  max-width: 100%;
+  height: 28px;
+  color: #afbdd2;
+  background: #a5bbd709;
+  margin-left: -7px;
+}
+.tabChip svg {
+  color: #738399;
+}
+.tabChip:hover:not(:disabled) {
+  color: var(--mint);
+}
+.serviceCell {
+  height: 100%;
+  margin-left: -13px;
+  gap: 4px;
+}
+.serviceCell .grip {
+  width: 18px;
+  height: 34px;
+  color: #536178;
+  cursor: grab;
+}
+.serviceCell .grip:hover {
+  color: var(--mint);
+}
+.serviceCell .name {
+  flex: 1;
+  cursor: pointer;
+}
+#rows {
+  overflow-x: hidden;
+}
+#rows .empty p {
+  margin-bottom: 10px;
+  font-size: 14px;
+  color: #c5ccda;
+}
+#rows .empty {
+  padding: 20px;
+}
+.empty div {
+  display: flex;
+  gap: 7px;
+  justify-content: center;
+}
+.memberHeader {
+  gap: 8px;
+}
+#totalMembers {
+  color: var(--mint);
+  background: #59ffcd12;
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+}
+.membershipList {
+  max-height: min(320px, 40vh);
+  overflow: auto;
+}
+.member[hidden] {
+  display: none;
+}
+.member .origin {
+  color: var(--sub);
+  font-size: 12px;
+  max-width: 32%;
+}
+.member:has(:checked) {
+  background: #61ebcc08;
+}
+.member:has(:checked) .origin {
+  color: var(--mint);
+}
+.memberFilter {
+  gap: 8px;
+  color: var(--sub);
+}
+.memberFilter input {
+  flex: 1;
+}
+#noMembers {
+  padding: 16px;
+  text-align: center;
+}
+.tabSetting > svg {
+  margin-right: 5px;
+  color: #8da2bf;
+}
+.dragging,
+.dragging * {
+  cursor: grabbing !important;
+  user-select: none !important;
+}
+.dragGhost {
+  position: fixed;
+  z-index: 2000;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  border: 1px solid #ffffff30;
+  background: linear-gradient(125deg, #222c3af7, #182331f7);
+  box-shadow: 0 10px 24px #0408106b;
+  border-radius: 12px;
+  padding: 10px 14px;
+  max-width: 285px;
+  display: grid;
+  gap: 3px;
+  font-size: 13px;
+}
+.dragGhost small {
+  color: var(--sub);
+  font-size: 11.5px;
+}
+.dragGhost.ready {
+  border-color: #61ebcc77;
+}
+.dragGhost.ready small {
+  color: var(--mint);
+}
+.dragSource {
+  opacity: 0.45;
+}
+.dropTarget,
+#tabs .tabBox.dropTarget {
+  background: #4cf2c824;
+  box-shadow: inset 0 0 0 1.5px var(--mint);
+}
+.tabBox:is(.beforeTab, .afterTab)::before {
+  content: '';
+  position: absolute;
+  inset: 3px auto 3px -3px;
+  width: 2px;
+  background: var(--mint);
+  border-radius: 8px;
+  box-shadow: 0 0 9px #5ef7dba6;
+}
+.tabBox.afterTab::before {
+  left: auto;
+  right: -3px;
+}
+@media (max-width: 1210px) {
+  .allServices .grid {
+    grid-template-columns: minmax(176px, 1.86fr) minmax(92px, 1.07fr) 104px minmax(
+        82px,
+        0.87fr
+      ) 72px 64px 83px;
+  }
+  .tabChip {
+    font-size: 11px;
+    gap: 3px;
+  }
+  .serviceCell {
+    margin-left: -9px;
+    gap: 2px;
+  }
+  .tabChip svg {
+    width: 11px;
+  }
+  .tools {
+    gap: 5px;
+  }
+  #tabs .tabBox button b {
+    max-width: 128px;
+  }
+}

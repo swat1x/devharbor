@@ -1,3 +1,4 @@
+import { reviewFailure } from './reviews.mjs'
 import net from 'node:net'
 import path from 'node:path'
 import fs from 'node:fs'
@@ -13,13 +14,22 @@ export async function bridge(engine, approve, changed = () => {}) {
   const pipe = win ? '\\\\.\\pipe\\devharbor-' + id() : path.join(engine.dir, 'mcp.sock')
   const token = id()
   if (!win && fs.existsSync(pipe)) fs.unlinkSync(pipe)
-  async function handle({ token: key, tool, args }) {
-    if (!engine.data.mcp || key !== token) throw Error('MCP отключён')
+  async function confirm(label, p, data, signal) {
+    const allowed = await approve(label, p, data, signal)
+    if (!engine.data.mcp) throw reviewFailure('DISABLED')
+    if (signal.aborted) throw reviewFailure('CANCELLED')
+    if (!allowed) throw reviewFailure('DECLINED')
+    if (p && engine.data.projects.find((item) => item.id === p.id) !== p) throw reviewFailure('CHANGED')
+  }
+  async function handle({ token: key, tool, args }, signal) {
+    if (key !== token)
+      throw Error('[MCP_CONNECTION] Invalid DevHarbor connection. Reconnect using bridge.json.')
+    if (!engine.data.mcp) throw reviewFailure('DISABLED')
     if (tool === 'list_projects') return engine.data.projects.map(mask)
     const p = args.projectId ? engine.project(args.projectId) : null
     if (tool === 'project_status') return (await engine.status(p.id)).states.map(({ detail, ...s }) => s)
     if (tool === 'configure_project') {
-      const next = validate(args)
+      const next = validate({ ...args, groups: args.groups ?? p?.groups })
       for (const s of next.services)
         for (const [k, v] of Object.entries(s.env)) {
           if (v === '***') {
@@ -28,25 +38,21 @@ export async function bridge(engine, approve, changed = () => {}) {
             s.env[k] = prev[k]
           }
         }
-      if (!(await approve('Изменить конфигурацию', p, next)) || !engine.data.mcp) throw Error('Отклонено')
-      if (p && engine.project(p.id) !== p) throw Error('Проект изменился')
+      await confirm('Изменить конфигурацию', p, next, signal)
       const key = await engine.save(next, p?.id)
       changed()
       return { id: key }
     }
     if (tool === 'control_services') {
-      if (
-        !(await approve(args.operation, p, args.names || p.services.map((x) => x.name))) ||
-        !engine.data.mcp
-      )
-        throw Error('Отклонено')
-      if (engine.project(p.id) !== p) throw Error('Проект изменился')
+      await confirm(args.operation, p, args.names || p.services.map((x) => x.name), signal)
       await engine.action(p.id, args.operation, args.names)
       return { ok: true }
     }
     throw Error('Unknown method')
   }
   const server = net.createServer((socket) => {
+    const controller = new AbortController()
+    socket.once('close', () => controller.abort())
     let msg = ''
     socket.setTimeout(900000, () => socket.destroy())
     socket.on('error', () => {})
@@ -55,9 +61,10 @@ export async function bridge(engine, approve, changed = () => {}) {
       msg += data
       if (msg.length > 500000) return socket.destroy()
       if (!msg.includes('\n')) return
-      socket.pause()
+      socket.removeAllListeners('data')
+      socket.on('end', () => controller.abort())
       try {
-        socket.end(JSON.stringify({ data: await handle(JSON.parse(msg)) }))
+        socket.end(JSON.stringify({ data: await handle(JSON.parse(msg), controller.signal) }))
       } catch (e) {
         socket.end(JSON.stringify({ error: e.message }))
       }

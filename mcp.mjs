@@ -5,10 +5,14 @@ import { createConnection } from 'node:net'
 import { readFileSync } from 'node:fs'
 
 const server = new McpServer({ name: 'devharbor', version: '1.0.0' })
-function request(tool, args) {
+function request(tool, args, signal) {
   return new Promise((ok, fail) => {
     const { pipe, token } = JSON.parse(readFileSync(process.argv[2], 'utf8'))
     const socket = createConnection(pipe, () => socket.write(JSON.stringify({ token, tool, args }) + '\n'))
+    const cancel = () => socket.destroy(Error('[MCP_CANCELLED] Request cancelled.'))
+    socket.on('close', () => signal?.removeEventListener('abort', cancel))
+    signal?.addEventListener('abort', cancel, { once: true })
+    if (signal?.aborted) cancel()
     let response = ''
     socket.setEncoding('utf8')
     socket.setTimeout(900000, () => socket.destroy(Error('Timeout')))
@@ -16,6 +20,7 @@ function request(tool, args) {
     socket.on('error', fail)
     socket.on('end', () => {
       try {
+        if (!response) throw Error('[MCP_CONNECTION_CLOSED] DevHarbor closed the connection before replying.')
         const result = JSON.parse(response)
         if (result.error) fail(Error(result.error))
         else ok(result.data)
@@ -26,9 +31,9 @@ function request(tool, args) {
   })
 }
 function tool(name, description, inputSchema) {
-  server.registerTool(name, { description, inputSchema }, async (args) => {
+  server.registerTool(name, { description, inputSchema }, async (args, { signal }) => {
     try {
-      return { content: [{ type: 'text', text: JSON.stringify(await request(name, args), null, 2) }] }
+      return { content: [{ type: 'text', text: JSON.stringify(await request(name, args, signal), null, 2) }] }
     } catch (e) {
       return { isError: true, content: [{ type: 'text', text: e.message }] }
     }
@@ -48,6 +53,7 @@ tool(
     projectId: projectId.optional(),
     name: z.string(),
     root: z.string().describe('Absolute local directory'),
+    groups: z.array(z.string()).optional().describe('Ordered service tabs. Omit to keep existing tabs.'),
     services: z.array(
       z.object({
         type: z.enum(['compose', 'image', 'spring', 'process']),
@@ -55,7 +61,7 @@ tool(
         description: z.string().optional(),
         label: z.string().optional(),
         preset: z.string().optional(),
-        group: z.string().optional(),
+        group: z.string().optional().describe('Service tab. Empty string leaves this service in All only.'),
         port: z.number().int().optional(),
         health: z.string().optional().describe('HTTP path, e.g. /actuator/health'),
         env: z.record(z.string(), z.string()).optional(),
